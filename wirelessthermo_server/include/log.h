@@ -1,7 +1,7 @@
 #define DEBUG 1  // Set to 0 to disable all logging
 
 // Serial device for logging
-#define LOG_DEVICE Serial
+#define LOG_DEVICE Serial0
 
 #if DEBUG
   #define LOG_INIT(baud_rate) do { LOG_DEVICE.begin(baud_rate); while(!LOG_DEVICE){} } while(0)

@@ -1,6 +1,7 @@
 #include "wifi.h"
 #include "log.h"
 #include "config.h"
+#include "display.h"
 
 // Configuration constants
 const char* AP_SSID = "wirelessthermo";       // Access point name when in AP mode
@@ -45,7 +46,24 @@ void setupAccessPoint() {
 }
 
 void initWiFi() {
-    if (!connectToWiFi()) {
-        setupAccessPoint(); 
+
+    if (connectToWiFi()) {
+        updateDisplayState(DisplayState{
+            .wifiConnected = true,
+            .apMode = false,
+            .mqttConnected = false,
+            .ipAddress = WiFi.localIP().toString()
+        });
+                
+        return;
     }
+
+    setupAccessPoint();
+
+    updateDisplayState(DisplayState{
+        .wifiConnected = false,
+        .apMode = true,
+        .mqttConnected = false,
+        .ipAddress = WiFi.softAPIP().toString()
+    });
 }
