@@ -6,10 +6,6 @@
 // Configuration constants
 const char* AP_SSID = "wirelessthermo";       // Access point name when in AP mode
 const char* AP_PASSWORD = "wirelessthermo"; // Access point password
-const int EEPROM_SIZE = 512;            // EEPROM size in bytes
-const int SSID_MAX_LENGTH = 32;         // Maximum SSID length
-const int PASSWORD_MAX_LENGTH = 64;     // Maximum password length
-const int CONFIG_START_ADDRESS = 0;     // Start address for configuration in EEPROM
 const int CONNECTION_TIMEOUT = 10000;   // WiFi connection timeout in milliseconds
 
 bool connectToWiFi() {
@@ -18,6 +14,7 @@ bool connectToWiFi() {
     LOG_INFO_F("Connecting to WiFi: %s", config.wifiSsid);
     
     WiFi.mode(WIFI_STA);
+    WiFi.setTxPower(WIFI_POWER_8_5dBm);
     WiFi.begin(config.wifiSsid, config.wifiPassword);
     
     // Try to connect with timeout
@@ -39,6 +36,7 @@ bool connectToWiFi() {
 void setupAccessPoint() {
     // Set up access point
     WiFi.mode(WIFI_AP);
+    WiFi.setTxPower(WIFI_POWER_8_5dBm);
     WiFi.softAP(AP_SSID, AP_PASSWORD);
     
     LOG_INFO_F("Access Point started with SSID: %s", AP_SSID);
