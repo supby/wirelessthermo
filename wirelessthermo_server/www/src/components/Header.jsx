@@ -10,12 +10,12 @@ function Header({ darkMode, toggleDarkMode }) {
       <nav>
         <ul>
           <li>
-            <Link to="/screen1" className={location.pathname === '/status' ? 'active' : ''}>
+            <Link to="/status" className={location.pathname === '/status' ? 'active' : ''}>
               Status
             </Link>
           </li>
           <li>
-            <Link to="/screen2" className={location.pathname === '/settings' ? 'active' : ''}>
+            <Link to="/settings" className={location.pathname === '/settings' ? 'active' : ''}>
               Settings
             </Link>
           </li>
