@@ -1,65 +1,36 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import Header from './components/Header';
-import Card from './components/Card';
 import Footer from './components/Footer';
 import useLocalStorage from './hooks/useLocalStorage';
-
-const features = [
-  { 
-    title: 'Feature 1', 
-    description: 'This is a sample feature card that you can edit or duplicate.' 
-  },
-  { 
-    title: 'Feature 2', 
-    description: 'Add your own content here. This React app is lightweight and fast.' 
-  },
-  { 
-    title: 'Feature 3', 
-    description: 'You can customize this template to fit your specific needs.' 
-  }
-];
+import Status from './components/Status';
+import Settings from './components/Settings';
 
 function App() {
   const [darkMode, setDarkMode] = useLocalStorage('darkMode', false);
-  const [counters, setCounters] = useLocalStorage('counters', [0, 0, 0]);
 
   const toggleDarkMode = () => {
     setDarkMode(!darkMode);
   };
 
-  const incrementCounter = (index) => {
-    const newCounters = [...counters];
-    newCounters[index] = counters[index] + 1;
-    setCounters(newCounters);
-  };
-
-  const resetCounters = (e) => {
-    e.preventDefault();
-    setCounters([0, 0, 0]);
-  };
-
   return (
-    <div className={`app ${darkMode ? 'dark-mode' : ''}`}>
-      <div className="container">
-        <Header darkMode={darkMode} toggleDarkMode={toggleDarkMode} />
-        
-        <main>
-          <div className="card-grid">
-            {features.map((feature, index) => (
-              <Card 
-                key={index}
-                title={feature.title}
-                description={feature.description}
-                count={counters[index]}
-                onIncrement={() => incrementCounter(index)}
-              />
-            ))}
-          </div>
-        </main>
-        
-        <Footer darkMode={darkMode} onReset={resetCounters} />
+    <Router>
+      <div className={`app ${darkMode ? 'dark-mode' : ''}`}>
+        <div className="container">
+          <Header darkMode={darkMode} toggleDarkMode={toggleDarkMode} />
+
+          <main>
+            <Routes>
+              <Route path="/" element={<Status />} />
+              <Route path="/status" element={<Status />} />
+              <Route path="/settings" element={<Settings />} />
+            </Routes>
+          </main>
+
+          <Footer darkMode={darkMode} />
+        </div>
       </div>
-    </div>
+    </Router>
   );
 }
 

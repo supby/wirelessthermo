@@ -1,11 +1,10 @@
 import React from 'react';
 
-function Footer({ darkMode, onReset }) {
+function Footer({ darkMode }) {
   return (
     <footer>
       <p>
         © {new Date().getFullYear()} Minimal React App | {' '}
-        <a href="#" onClick={onReset}>Reset Counters</a>
       </p>
     </footer>
   );
