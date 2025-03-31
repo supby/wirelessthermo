@@ -55,27 +55,27 @@ function Settings() {
       <h2>Settings</h2>       {config && (
         <form>
           <div>
-            <label htmlFor="field1">Field 1:</label>
+            <label htmlFor="wifiSsid">wifiSsid:</label>
             <input type="text" id="wifiSsid" name="wifiSsid" defaultValue={config.wifiSsid} />
           </div>
           <div>
-            <label htmlFor="field2">Field 2:</label>
+            <label htmlFor="wifiPassword">wifiPassword:</label>
             <input type="password" id="wifiPassword" name="wifiPassword" defaultValue={config.wifiPassword} />
           </div>
           <div>
-            <label htmlFor="field3">Field 3:</label>
+            <label htmlFor="mqttHost">mqttHost:</label>
             <input type="text" id="mqttHost" name="mqttHost" defaultValue={config.mqttHost} />
           </div>
           <div>
-            <label htmlFor="field4">Field 4:</label>
+            <label htmlFor="mqttPort">mqttPort:</label>
             <input type="text" id="mqttPort" name="mqttPort" defaultValue={config.mqttPort} />
           </div>
           <div>
-            <label htmlFor="field5">Field 5:</label>
+            <label htmlFor="mqttUsername">mqttUsername:</label>
             <input type="text" id="mqttUsername" name="mqttUsername" defaultValue={config.mqttUsername} />
           </div>
           <div>
-            <label htmlFor="field6">Field 6:</label>
+            <label htmlFor="mqttPassword">mqttPassword:</label>
             <input type="password" id="mqttPassword" name="mqttPassword" defaultValue={config.mqttPassword} />
           </div>
           <button type="button" onClick={onSave}>Save</button>
