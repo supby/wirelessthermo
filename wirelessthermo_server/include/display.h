@@ -24,3 +24,5 @@ struct DisplayState {
 
 void initDisplay();
 void updateDisplayState(DisplayState newState);
+void setWiFiState(bool connected, bool apMode);
+void setMQTTConnected(bool connected);

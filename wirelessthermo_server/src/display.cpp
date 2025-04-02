@@ -6,29 +6,33 @@ DisplayState currentDisplayState;
 
 Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
-void setWiFiState(bool connected) {
-    int16_t iconX = SCREEN_WIDTH - 10;
-    int16_t iconY = 4;
-  
-    uint16_t color = connected ? SSD1306_WHITE : SSD1306_BLACK;
-    
-    display.drawCircle(iconX, iconY, 6, color);
-    display.drawCircle(iconX, iconY, 4, color);
-    display.drawPixel(iconX, iconY, color);
-}
-
-
-void setAPState(bool showAPText) {
-    int16_t cursorX = SCREEN_WIDTH - 20;
-    int16_t cursorY = 0;
-
-    display.setTextColor(showAPText ? SSD1306_WHITE : SSD1306_BLACK);
-
-    display.setCursor(cursorX, cursorY);
-    display.print(F("AP"));
+void setWiFiState(bool connected, bool apMode) {
+    if (apMode) {
+        // Display "AP" in the top right corner
+        display.setTextSize(1);
+        display.setTextColor(SSD1306_WHITE);
+        display.setCursor(SCREEN_WIDTH - 12, 0);
+        display.print(F("AP"));
+    } else if (connected) {
+        // Draw WiFi icon when connected to regular WiFi
+        int16_t iconX = SCREEN_WIDTH - 8;
+        int16_t iconY = 4;
+        
+        // Draw WiFi symbol
+        display.drawCircle(iconX, iconY, 4, SSD1306_WHITE); // Outer circle
+        display.drawCircle(iconX, iconY, 2, SSD1306_WHITE); // Inner circle
+        display.drawPixel(iconX, iconY, SSD1306_WHITE);     // Center dot
+    }
 }
 
 void setMQTTConnected(bool connected) {
+    if (connected) {
+        // Display "MQTT" after the WiFi/AP indicator
+        display.setTextSize(1);
+        display.setTextColor(SSD1306_WHITE);
+        display.setCursor(SCREEN_WIDTH - 42, 0);
+        display.print(F("MQTT"));
+    }
 }
 
 void setIPAddress(String ipAddress) {
@@ -64,10 +68,10 @@ void updateDisplayState(DisplayState newState) {
 
     setInitState(currentDisplayState.init);
 
-    setWiFiState(currentDisplayState.wifiConnected); 
+    // Show WiFi state (either WiFi icon or AP text)
+    setWiFiState(currentDisplayState.wifiConnected, currentDisplayState.apMode);
     
-    setAPState(currentDisplayState.apMode);
-    
+    // Show MQTT connection state
     setMQTTConnected(currentDisplayState.mqttConnected);
     
     setIPAddress(currentDisplayState.ipAddress);
