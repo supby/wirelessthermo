@@ -6,6 +6,7 @@
 #include "log.h"
 #include "wifi.h"
 #include "display.h"
+#include "mqtt.h"
 
 void setup() {  
   LOG_INIT(115200);
@@ -17,9 +18,12 @@ void setup() {
 
   initWiFi();
   
+  initMQTT();
+  
   setupRoutes();
 }
 
 void loop() {
   handleClient();
+  handleMQTTLoop();
 }

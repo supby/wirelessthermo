@@ -10,9 +10,11 @@ const mockData = {
     "wifiSsid": "test wifi 123",
     "wifiPassword": "12345",
     "mqttHost": "192.168.1.1",
-    "mqttPort": "1863",
+    "mqttPort": 1883,
     "mqttUsername": "testUser1",
     "mqttPassword": "testPassword2",
+    "mqttTopicPrefix": "wirelessthermo/device01",
+    "mqttEnabled": true
 };
 
 // Mock status data
@@ -78,10 +80,10 @@ app.post('/api/config', (req, res) => {
     // Log the updated config (for debugging purposes)
     console.log('Config updated:', mockData);
     
-    // Return success response
+    // Return success response with restart message
     res.status(200).json({ 
-      success: true, 
-      message: 'Configuration saved successfully' 
+      status: 'success', 
+      message: 'Configuration saved. Device will restart.' 
     });
   } catch (error) {
     // Log error and return error response
@@ -94,7 +96,43 @@ app.post('/api/config', (req, res) => {
   }
 });
 
+// Variable to simulate server restarting
+let isRestarting = false;
+let restartTimeout = null;
+
+// Add middleware to simulate server restart
+app.use((req, res, next) => {
+  if (isRestarting && req.path !== '/api/config') {
+    return res.status(503).json({ error: 'Server is restarting' });
+  }
+  next();
+});
+
 // Start server
 app.listen(port, () => {
   console.log(`Mock server running at http://localhost:${port}`);
 });
+
+// Function to simulate device restart
+function simulateRestart() {
+  if (restartTimeout) {
+    clearTimeout(restartTimeout);
+  }
+  
+  console.log('Simulating device restart...');
+  isRestarting = true;
+  
+  // Simulate device coming back online after 10 seconds
+  restartTimeout = setTimeout(() => {
+    console.log('Device restart complete!');
+    isRestarting = false;
+  }, 10000);
+}
+
+// Hook the restart simulation into the config save endpoint
+const originalPost = app.routes.post.find(r => r.path === '/api/config');
+const originalHandler = originalPost.handlers[0];
+originalPost.handlers[0] = (req, res) => {
+  originalHandler(req, res);
+  simulateRestart();
+};

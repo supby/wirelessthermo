@@ -33,10 +33,12 @@ bool loadConfiguration() {
     // Get the values from the JSON document
     config.wifiSsid = doc["wifiSsid"].as<String>();
     config.wifiPassword = doc["wifiPassword"].as<String>();
-    config.mqttHost = doc["mqttHost"].as<String>();
-    config.mqttPort = doc["mqttPort"].as<String>();
+    config.mqttServer = doc["mqttServer"].as<String>();
+    config.mqttPort = doc["mqttPort"] | 1883;
     config.mqttUsername = doc["mqttUsername"].as<String>();
     config.mqttPassword = doc["mqttPassword"].as<String>();
+    config.mqttTopicPrefix = doc["mqttTopicPrefix"] | "wirelessthermo";
+    config.mqttEnabled = doc["mqttEnabled"] | false;
     
     LOG_INFO("Configuration loaded successfully");
     
@@ -44,11 +46,12 @@ bool loadConfiguration() {
 
     LOG_PRINTF("wifiSsid: %s", config.wifiSsid);
     LOG_PRINTF("wifiPassword: %s", config.wifiPassword);
-    LOG_PRINTF("mqttHost: %s", config.mqttHost);
+    LOG_PRINTF("mqttServer: %s", config.mqttServer);
     LOG_PRINTF("mqttPort: %d", config.mqttPort);
     LOG_PRINTF("mqttUsername: %s", config.mqttUsername);
     LOG_PRINTF("mqttPassword: %s", config.mqttPassword);
-    LOG_PRINTF("mqttPassword: %s", config.mqttPassword);
+    LOG_PRINTF("mqttTopicPrefix: %s", config.mqttTopicPrefix);
+    LOG_PRINTF("mqttEnabled: %s", config.mqttEnabled ? "true" : "false");
     
     return true;
   }
@@ -67,10 +70,12 @@ bool loadConfiguration() {
     // Set values
     doc["wifiSsid"] = newConfig.wifiSsid;
     doc["wifiPassword"] = newConfig.wifiPassword;
-    doc["mqttHost"] = newConfig.mqttHost;
+    doc["mqttServer"] = newConfig.mqttServer;
     doc["mqttPort"] = newConfig.mqttPort;
     doc["mqttUsername"] = newConfig.mqttUsername;
     doc["mqttPassword"] = newConfig.mqttPassword;
+    doc["mqttTopicPrefix"] = newConfig.mqttTopicPrefix;
+    doc["mqttEnabled"] = newConfig.mqttEnabled;
     
     // Serialize JSON to file
     if (serializeJson(doc, configFile) == 0) {

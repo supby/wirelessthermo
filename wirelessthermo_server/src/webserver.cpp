@@ -1,6 +1,7 @@
 #include "webserver.h"
 #include "config.h"
 #include "log.h"
+#include "mqtt.h"
 #include <WiFi.h>
 
 extern const uint8_t index_html_data[] asm("_binary_www_dist_embed_html_start");
@@ -15,10 +16,12 @@ void handleConfigGet() {
     
     doc["wifiSsid"] = config.wifiSsid;
     doc["wifiPassword"] = config.wifiPassword;
-    doc["mqttHost"] = config.mqttHost;
+    doc["mqttHost"] = config.mqttServer;  // Keeping mqttHost for backward compatibility with frontend
     doc["mqttPort"] = config.mqttPort;
     doc["mqttUsername"] = config.mqttUsername;
     doc["mqttPassword"] = config.mqttPassword;
+    doc["mqttTopicPrefix"] = config.mqttTopicPrefix;
+    doc["mqttEnabled"] = config.mqttEnabled;
     
     String response;
     serializeJson(doc, response);
@@ -55,12 +58,12 @@ void handleConfigPost() {
     }
     
     if (doc.containsKey("mqttHost")) {
-      config.mqttHost = doc["mqttHost"].as<String>();
+      config.mqttServer = doc["mqttHost"].as<String>();  // Using mqttHost from frontend
     }
   
     // Update config
     if (doc.containsKey("mqttPort")) {
-      config.mqttPort = doc["mqttPort"].as<String>();
+      config.mqttPort = doc["mqttPort"].as<int>();
     }
     
     if (doc.containsKey("mqttUsername")) {
@@ -71,9 +74,24 @@ void handleConfigPost() {
       config.mqttPassword = doc["mqttPassword"].as<String>();
     }
     
+    if (doc.containsKey("mqttTopicPrefix")) {
+      config.mqttTopicPrefix = doc["mqttTopicPrefix"].as<String>();
+    } else {
+      config.mqttTopicPrefix = "wirelessthermo";  // Default value if not provided
+    }
+    
+    // Enable MQTT if we have a server configured
+    config.mqttEnabled = !config.mqttServer.isEmpty();
+    
     // Save to flash
     if (saveConfiguration(config)) {
-      server.send(200, "application/json", "{\"status\":\"success\"}");
+      // Send success response
+      server.send(200, "application/json", "{\"status\":\"success\",\"message\":\"Configuration saved. Device will restart.\"}");
+      
+      // Schedule restart after the response is sent
+      LOG_INFO("Configuration changed. Scheduling device restart...");
+      delay(500); // Short delay to ensure the response is sent
+      ESP.restart();
     } else {
       server.send(500, "application/json", "{\"status\":\"error\",\"message\":\"Failed to save configuration\"}");
     }
@@ -137,8 +155,9 @@ void handleStatusGet() {
   doc["wifiStrength"] = WiFi.RSSI() > -60 ? "Good" : (WiFi.RSSI() > -80 ? "Fair" : "Poor");
   doc["apModeEnabled"] = WiFi.getMode() == WIFI_AP || WiFi.getMode() == WIFI_AP_STA;
   
-  // MQTT status (placeholder)
-  doc["mqttConnected"] = false; // TODO: Add actual MQTT connection status
+  // MQTT status
+  doc["mqttConnected"] = isConnected();
+  doc["mqttEnabled"] = getCurrentConfig().mqttEnabled;
   
   // Boiler information (placeholder values)
   doc["boilerActualTemp"] = 62.5; // TODO: Read from actual sensor

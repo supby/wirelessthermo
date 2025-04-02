@@ -9,10 +9,12 @@
 struct Config {
     String wifiSsid = "";
     String wifiPassword = "";
-    String mqttHost = "";
-    String mqttPort = "1863";
+    String mqttServer = "";
+    int mqttPort = 1883;
     String mqttUsername = "";
     String mqttPassword = "";
+    String mqttTopicPrefix = "wirelessthermo";
+    bool mqttEnabled = false;
 };
 
 

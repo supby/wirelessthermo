@@ -4,6 +4,31 @@
   width: 100%;
 }
 
+.form-section {
+  margin-top: 1.5rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #eee;
+  border-radius: 4px;
+  background-color: #f9f9f9;
+}
+
+.dark-mode .form-section {
+  background-color: #2a2a2a;
+  border-color: #444;
+}
+
+.form-section h3 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  font-size: 1.2rem;
+  color: #333;
+}
+
+.dark-mode .form-section h3 {
+  color: #eee;
+}
+
 .form-group {
   margin-bottom: 1rem;
   display: flex;
@@ -13,6 +38,19 @@
 .form-group label {
   margin-bottom: 0.5rem;
   font-weight: 500;
+}
+
+.form-group-checkbox {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+}
+
+.form-control-checkbox {
+  width: auto;
+  margin-right: 0.5rem;
+  height: 1.25rem;
+  width: 1.25rem;
 }
 
 .form-control {
@@ -69,6 +107,35 @@
   height: 200px;
   font-size: 1.2rem;
   color: #4299e1;
+}
+
+/* Restarting indicator with spinner */
+.restarting-indicator {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin-bottom: 1rem;
+}
+
+.spinner {
+  width: 30px;
+  height: 30px;
+  border: 3px solid rgba(0, 0, 0, 0.1);
+  border-radius: 50%;
+  border-top-color: #4299e1;
+  animation: spin 1s ease-in-out infinite;
+  margin-right: 10px;
+}
+
+.dark-mode .spinner {
+  border-color: rgba(255, 255, 255, 0.1);
+  border-top-color: #63b3ed;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* Responsive adjustments */
