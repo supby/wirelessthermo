@@ -31,8 +31,8 @@ bool loadConfiguration() {
     }
   
     // Get the values from the JSON document
-    config.wifiPassword = doc["wifiSsid"].as<String>();
-    config.mqttPassword = doc["wifiPassword"].as<String>();
+    config.wifiSsid = doc["wifiSsid"].as<String>();
+    config.wifiPassword = doc["wifiPassword"].as<String>();
     config.mqttHost = doc["mqttHost"].as<String>();
     config.mqttPort = doc["mqttPort"].as<String>();
     config.mqttUsername = doc["mqttUsername"].as<String>();
@@ -70,7 +70,7 @@ bool loadConfiguration() {
     doc["mqttHost"] = newConfig.mqttHost;
     doc["mqttPort"] = newConfig.mqttPort;
     doc["mqttUsername"] = newConfig.mqttUsername;
-    doc["mqttPassword"] = newConfig.wifiPassword;
+    doc["mqttPassword"] = newConfig.mqttPassword;
     
     // Serialize JSON to file
     if (serializeJson(doc, configFile) == 0) {

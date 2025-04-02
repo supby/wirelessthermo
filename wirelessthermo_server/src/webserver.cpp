@@ -1,6 +1,7 @@
 #include "webserver.h"
 #include "config.h"
 #include "log.h"
+#include <WiFi.h>
 
 extern const uint8_t index_html_data[] asm("_binary_www_dist_embed_html_start");
 extern const uint8_t index_html_data_end[] asm("_binary_www_dist_embed_html_end");
@@ -17,7 +18,7 @@ void handleConfigGet() {
     doc["mqttHost"] = config.mqttHost;
     doc["mqttPort"] = config.mqttPort;
     doc["mqttUsername"] = config.mqttUsername;
-    doc["mqttPassword"] = config.wifiPassword;
+    doc["mqttPassword"] = config.mqttPassword;
     
     String response;
     serializeJson(doc, response);
@@ -90,6 +91,9 @@ void setupRoutes() {
   server.on("/api/config", HTTP_GET, handleConfigGet);
   server.on("/api/config", HTTP_POST, handleConfigPost);
   
+  // Status endpoint
+  server.on("/api/status", HTTP_GET, handleStatusGet);
+  
   // Start the server
   server.begin();
 
@@ -97,6 +101,57 @@ void setupRoutes() {
 }
 
 
+
+void handleStatusGet() {
+  StaticJsonDocument<512> doc;
+  
+  // Device information
+  doc["deviceName"] = "WirelessThermo-01"; // TODO: Make configurable
+  doc["ipAddress"] = WiFi.localIP().toString();
+  
+  // Format uptime in a readable format
+  unsigned long uptime = millis() / 1000;
+  unsigned long days = uptime / (24 * 3600);
+  uptime %= (24 * 3600);
+  unsigned long hours = uptime / 3600;
+  uptime %= 3600;
+  unsigned long minutes = uptime / 60;
+  
+  String uptimeStr;
+  if (days > 0) {
+    uptimeStr = String(days) + " days, " + String(hours) + " hours";
+  } else if (hours > 0) {
+    uptimeStr = String(hours) + " hours, " + String(minutes) + " min";
+  } else {
+    uptimeStr = String(minutes) + " minutes";
+  }
+  doc["uptime"] = uptimeStr;
+  
+  // Sensor readings (placeholder values for now)
+  doc["temperature"] = 23.5;  // TODO: Read from actual sensor
+  doc["humidity"] = 45.0;     // TODO: Read from actual sensor
+  doc["lastReading"] = millis(); // Current timestamp
+  
+  // WiFi information
+  doc["wifiConnected"] = WiFi.isConnected();
+  doc["wifiStrength"] = WiFi.RSSI() > -60 ? "Good" : (WiFi.RSSI() > -80 ? "Fair" : "Poor");
+  doc["apModeEnabled"] = WiFi.getMode() == WIFI_AP || WiFi.getMode() == WIFI_AP_STA;
+  
+  // MQTT status (placeholder)
+  doc["mqttConnected"] = false; // TODO: Add actual MQTT connection status
+  
+  // Boiler information (placeholder values)
+  doc["boilerActualTemp"] = 62.5; // TODO: Read from actual sensor
+  doc["boilerTargetTemp"] = 65.0; // TODO: Read from settings
+  
+  // Firmware version
+  doc["firmwareVersion"] = "1.0.0";
+  
+  String response;
+  serializeJson(doc, response);
+  
+  server.send(200, "application/json", response);
+}
 
 void handleClient() {
   server.handleClient();

@@ -5,4 +5,5 @@
 
 void handleClient();
 void setupRoutes();
+void handleStatusGet();
 
