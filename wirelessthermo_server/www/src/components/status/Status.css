@@ -1,0 +1,189 @@
+.status-container {
+  padding: 1rem;
+  background-color: var(--bg-secondary);
+  border-radius: 8px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.connection-status {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 1.5rem 0;
+}
+
+.status-indicator {
+  flex: 1;
+  padding: 0.75rem;
+  border-radius: 6px;
+  text-align: center;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.status-indicator.connected {
+  background-color: rgba(25, 135, 84, 0.15);
+  border: 1px solid var(--success-color);
+}
+
+.status-indicator.disconnected {
+  background-color: rgba(220, 53, 69, 0.15);
+  border: 1px solid var(--error-color);
+}
+
+.status-indicator.enabled {
+  background-color: rgba(25, 135, 84, 0.15);
+  border: 1px solid var(--success-color);
+}
+
+.status-indicator.disabled {
+  background-color: rgba(108, 117, 125, 0.15);
+  border: 1px solid var(--text-secondary);
+}
+
+.indicator-label {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.3rem;
+}
+
+.indicator-value {
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+
+.connected .indicator-value {
+  color: var(--success-color);
+}
+
+.disconnected .indicator-value {
+  color: var(--error-color);
+}
+
+.enabled .indicator-value {
+  color: var(--success-color);
+}
+
+.disabled .indicator-value {
+  color: var(--text-secondary);
+}
+
+.boiler-status {
+  background-color: var(--bg-primary);
+  padding: 1rem;
+  border-radius: 6px;
+  margin-bottom: 1.5rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+}
+
+.boiler-status h3 {
+  margin: 0 0 1rem 0;
+  color: var(--text-primary);
+  font-size: 1.2rem;
+}
+
+.temperature-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1rem;
+}
+
+.temp-block {
+  text-align: center;
+  flex: 1;
+}
+
+.temp-arrow {
+  color: var(--text-secondary);
+  font-size: 1.5rem;
+  margin: 0 0.5rem;
+}
+
+.temp-label {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.3rem;
+}
+
+.temp-value {
+  font-size: 1.8rem;
+  font-weight: 700;
+  color: var(--primary-color);
+}
+
+.temperature-gauge {
+  height: 10px;
+  background-color: var(--bg-secondary);
+  border-radius: 5px;
+  overflow: hidden;
+  margin-top: 0.5rem;
+}
+
+.temperature-fill {
+  height: 100%;
+  border-radius: 5px;
+  transition: width 0.3s ease-in-out, background-color 0.3s ease-in-out;
+}
+
+.status-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1rem;
+}
+
+.status-item {
+  background-color: var(--bg-primary);
+  padding: 1rem;
+  border-radius: 6px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.status-item.full-width {
+  grid-column: 1 / -1;
+}
+
+.status-label {
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.5rem;
+}
+
+.status-value {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.status-value.highlight {
+  color: var(--primary-color);
+  font-size: 1.3rem;
+}
+
+.loading, .error {
+  padding: 1rem;
+  text-align: center;
+  margin-top: 1rem;
+  border-radius: 6px;
+  background-color: var(--bg-primary);
+}
+
+.error {
+  color: var(--error-color);
+}
+
+
+:root {
+  --success-color: #198754;
+  --warning-color: #fd7e14;
+  --error-color: #dc3545;
+}
+
+@media (max-width: 768px) {
+  .connection-status {
+    flex-direction: column;
+  }
+  
+  .status-grid {
+    grid-template-columns: 1fr;
+  }
+}
