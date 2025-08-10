@@ -10,17 +10,38 @@ void ui_ThermostatScreen_screen_init(void)
     lv_obj_set_style_bg_color(ui_ThermostatScreen, lv_color_hex(0x1E1E1E), LV_PART_MAIN | LV_STATE_DEFAULT);
     lv_obj_set_style_bg_opa(ui_ThermostatScreen, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
 
-    // Title Label
-    ui_ThermostatTitle = lv_label_create(ui_ThermostatScreen);
-    lv_obj_set_width(ui_ThermostatTitle, LV_SIZE_CONTENT);
-    lv_obj_set_height(ui_ThermostatTitle, LV_SIZE_CONTENT);
-    lv_obj_set_x(ui_ThermostatTitle, 0);
-    lv_obj_set_y(ui_ThermostatTitle, -140);
-    lv_obj_set_align(ui_ThermostatTitle, LV_ALIGN_CENTER);
-    lv_label_set_text(ui_ThermostatTitle, "THERMOSTAT");
-    lv_obj_set_style_text_color(ui_ThermostatTitle, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_opa(ui_ThermostatTitle, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
-    lv_obj_set_style_text_font(ui_ThermostatTitle, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
+    // Top Bar
+    ui_TopBar = lv_obj_create(ui_ThermostatScreen);
+    lv_obj_set_width(ui_TopBar, lv_pct(100));
+    lv_obj_set_height(ui_TopBar, 40);
+    lv_obj_set_x(ui_TopBar, 0);
+    lv_obj_set_y(ui_TopBar, 0);
+    lv_obj_set_align(ui_TopBar, LV_ALIGN_TOP_MID);
+    lv_obj_clear_flag(ui_TopBar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(ui_TopBar, lv_color_hex(0x2A2A2A), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_bg_opa(ui_TopBar, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_border_width(ui_TopBar, 0, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_pad_all(ui_TopBar, 5, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    // Bluetooth Icon
+    ui_BluetoothIcon = lv_label_create(ui_TopBar);
+    lv_obj_set_width(ui_BluetoothIcon, LV_SIZE_CONTENT);
+    lv_obj_set_height(ui_BluetoothIcon, LV_SIZE_CONTENT);
+    lv_obj_set_align(ui_BluetoothIcon, LV_ALIGN_LEFT_MID);
+    lv_label_set_text(ui_BluetoothIcon, LV_SYMBOL_BLUETOOTH);
+    lv_obj_set_style_text_color(ui_BluetoothIcon, lv_color_hex(0x00AAFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(ui_BluetoothIcon, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_BluetoothIcon, &lv_font_montserrat_16, LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    // DateTime Label
+    ui_DateTimeLabel = lv_label_create(ui_TopBar);
+    lv_obj_set_width(ui_DateTimeLabel, LV_SIZE_CONTENT);
+    lv_obj_set_height(ui_DateTimeLabel, LV_SIZE_CONTENT);
+    lv_obj_set_align(ui_DateTimeLabel, LV_ALIGN_RIGHT_MID);
+    lv_label_set_text(ui_DateTimeLabel, "10/08 20:52");
+    lv_obj_set_style_text_color(ui_DateTimeLabel, lv_color_hex(0xFFFFFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_opa(ui_DateTimeLabel, 255, LV_PART_MAIN | LV_STATE_DEFAULT);
+    lv_obj_set_style_text_font(ui_DateTimeLabel, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
 
     // Current Temperature Display
     ui_CurrentTempLabel = lv_label_create(ui_ThermostatScreen);

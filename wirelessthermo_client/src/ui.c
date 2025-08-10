@@ -26,6 +26,9 @@ lv_obj_t * ui_TempDownButton;
 lv_obj_t * ui_TempDownLabel;
 lv_obj_t * ui_ThermostatStatus;
 lv_obj_t * ui_HumidityLabel;
+lv_obj_t * ui_TopBar;
+lv_obj_t * ui_BluetoothIcon;
+lv_obj_t * ui_DateTimeLabel;
 lv_obj_t * ui____initial_actions0;
 
 ///////////////////// TEST LVGL SETTINGS ////////////////////
@@ -39,6 +42,21 @@ lv_obj_t * ui____initial_actions0;
 ///////////////////// ANIMATIONS ////////////////////
 
 ///////////////////// FUNCTIONS ////////////////////
+
+// Helper functions for top bar updates
+void ui_update_bluetooth_status(bool connected)
+{
+    if(connected) {
+        lv_obj_set_style_text_color(ui_BluetoothIcon, lv_color_hex(0x00AAFF), LV_PART_MAIN | LV_STATE_DEFAULT);
+    } else {
+        lv_obj_set_style_text_color(ui_BluetoothIcon, lv_color_hex(0x666666), LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
+}
+
+void ui_update_datetime(const char* datetime_str)
+{
+    lv_label_set_text(ui_DateTimeLabel, datetime_str);
+}
 
 // Thermostat event handlers
 void ui_event_TempUp(lv_event_t * e)

@@ -30,8 +30,13 @@ extern lv_obj_t * ui_TempDownButton;
 extern lv_obj_t * ui_TempDownLabel;
 extern lv_obj_t * ui_ThermostatStatus;
 extern lv_obj_t * ui_HumidityLabel;
+extern lv_obj_t * ui_TopBar;
+extern lv_obj_t * ui_BluetoothIcon;
+extern lv_obj_t * ui_DateTimeLabel;
 void ui_event_TempUp(lv_event_t * e);
 void ui_event_TempDown(lv_event_t * e);
+void ui_update_bluetooth_status(bool connected);
+void ui_update_datetime(const char* datetime_str);
 extern lv_obj_t * ui____initial_actions0;
 
 // Global variables

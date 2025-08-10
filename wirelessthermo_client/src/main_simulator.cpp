@@ -189,6 +189,41 @@ static void lvgl_init(void)
 }
 
 /**
+ * Update top bar with current datetime and Bluetooth status
+ */
+static void update_top_bar(void)
+{
+    static uint32_t last_datetime_update = 0;
+    static uint32_t last_bluetooth_update = 0;
+    static bool bluetooth_connected = true;
+    
+    uint32_t now = millis();
+    
+    // Update datetime every 30 seconds
+    if(now - last_datetime_update > 30000) {
+        last_datetime_update = now;
+        
+        time_t rawtime;
+        struct tm * timeinfo;
+        char datetime_buffer[32];
+        
+        time(&rawtime);
+        timeinfo = localtime(&rawtime);
+        
+        // Format: DD/MM HH:MM
+        strftime(datetime_buffer, sizeof(datetime_buffer), "%d/%m %H:%M", timeinfo);
+        ui_update_datetime(datetime_buffer);
+    }
+    
+    // Toggle Bluetooth status every 10 seconds for demonstration
+    if(now - last_bluetooth_update > 10000) {
+        last_bluetooth_update = now;
+        bluetooth_connected = !bluetooth_connected;
+        ui_update_bluetooth_status(bluetooth_connected);
+    }
+}
+
+/**
  * Simulate sensor readings
  */
 static void simulate_sensors(void)
@@ -324,6 +359,9 @@ int main(int argc, char *argv[])
 
         // Simulate sensor readings and thermostat logic
         simulate_sensors();
+        
+        // Update top bar (datetime and Bluetooth status)
+        update_top_bar();
 
         // Handle LVGL tasks
         lv_timer_handler();
