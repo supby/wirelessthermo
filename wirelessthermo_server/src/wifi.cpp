@@ -50,6 +50,7 @@ void initWiFi() {
             .wifiConnected = true,
             .apMode = false,
             .mqttConnected = false,
+            .bleConnected = false,
             .ipAddress = WiFi.localIP().toString()
         });
                 
@@ -62,6 +63,7 @@ void initWiFi() {
         .wifiConnected = false,
         .apMode = true,
         .mqttConnected = false,
+        .bleConnected = false,
         .ipAddress = WiFi.softAPIP().toString()
     });
 }

@@ -18,6 +18,7 @@ struct DisplayState {
     bool wifiConnected;
     bool apMode;
     bool mqttConnected;
+    bool bleConnected;
     String ipAddress;
 };
 
@@ -26,3 +27,4 @@ void initDisplay();
 void updateDisplayState(DisplayState newState);
 void setWiFiState(bool connected, bool apMode);
 void setMQTTConnected(bool connected);
+void setBLEConnected(bool connected);

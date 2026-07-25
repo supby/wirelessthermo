@@ -35,6 +35,16 @@ void setMQTTConnected(bool connected) {
     }
 }
 
+void setBLEConnected(bool connected) {
+    if (connected) {
+        // Display "BLE" indicator
+        display.setTextSize(1);
+        display.setTextColor(SSD1306_WHITE);
+        display.setCursor(0, 0);
+        display.print(F("BLE"));
+    }
+}
+
 void setIPAddress(String ipAddress) {
     if (ipAddress.length() == 0) {
         return;
@@ -73,6 +83,9 @@ void updateDisplayState(DisplayState newState) {
     
     // Show MQTT connection state
     setMQTTConnected(currentDisplayState.mqttConnected);
+
+    // Show BLE connection state
+    setBLEConnected(currentDisplayState.bleConnected);
     
     setIPAddress(currentDisplayState.ipAddress);
     
@@ -99,6 +112,7 @@ void initDisplay() {
     .wifiConnected = false,
     .apMode = false,
     .mqttConnected = false,
+    .bleConnected = false,
     .ipAddress = ""
   });
 

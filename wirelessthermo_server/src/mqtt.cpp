@@ -62,6 +62,7 @@ bool connectMQTT() {
             .wifiConnected = true,
             .apMode = false,
             .mqttConnected = true,
+            .bleConnected = false,
             .ipAddress = WiFi.localIP().toString()
         };
         updateDisplayState(displayState);
@@ -83,6 +84,7 @@ void disconnectMQTT() {
             .wifiConnected = WiFi.status() == WL_CONNECTED,
             .apMode = WiFi.getMode() == WIFI_AP,
             .mqttConnected = false,
+            .bleConnected = false,
             .ipAddress = WiFi.localIP().toString()
         };
         updateDisplayState(displayState);

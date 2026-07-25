@@ -6,6 +6,7 @@
 #include "ui.h"
 #include "DHT.h"
 #include "LGFX_Config.h"
+#include "ble.h"
 
 int led;
 const int i2c_touch_addr = TOUCH_I2C_ADD;
@@ -121,7 +122,16 @@ void setup()
   
   ui_init();
 
+  // Initialize BLE Server
+  initBLE();
 }
+
+// BLE update interval
+static unsigned long lastBLEUpdate = 0;
+const unsigned long BLE_UPDATE_INTERVAL = 2000;  // Send BLE data every 2 seconds
+
+// Track BLE connection state for UI updates
+static bool lastBLEConnected = false;
 
 void loop()
 {
@@ -129,6 +139,28 @@ void loop()
   int current_temp = (int)dht.readTemperature();
   int current_humidity = (int)dht.readHumidity();
   
+  // Handle incoming BLE commands from server
+  if (hasBLECommand()) {
+    ThermostatCommand cmd = getBLECommand();
+    if (cmd.hasNewTarget) {
+      target_temperature = cmd.newTargetTemp;
+      snprintf(DHT_buffer, sizeof(DHT_buffer), "%d°C", target_temperature);
+      if (ui_TargetTempValue != NULL) {
+        lv_label_set_text(ui_TargetTempValue, DHT_buffer);
+      }
+    }
+    if (cmd.hasNewMode) {
+      thermostat_mode = cmd.newMode;
+    }
+  }
+
+  // Update Bluetooth status icon in UI
+  bool bleConnected = isBLEConnected();
+  if (bleConnected != lastBLEConnected) {
+    ui_update_bluetooth_status(bleConnected);
+    lastBLEConnected = bleConnected;
+  }
+
   // Update thermostat screen
   if(ui_CurrentTempValue != NULL) {
     snprintf(DHT_buffer, sizeof(DHT_buffer), "%d°C", current_temp);
@@ -141,11 +173,13 @@ void loop()
   }
 
   // Thermostat control logic
+  bool relayActive = false;
   if(thermostat_mode == 1) { // Heating mode
     if(current_temp < target_temperature) {
       // Turn on heating (LED represents heating element)
       digitalWrite(11, HIGH);
       led = 1;
+      relayActive = true;
       if(ui_ThermostatStatus != NULL) {
         lv_label_set_text(ui_ThermostatStatus, "HEATING");
         lv_obj_set_style_text_color(ui_ThermostatStatus, lv_color_hex(0xFF6600), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -163,6 +197,7 @@ void loop()
       // Turn on cooling
       digitalWrite(11, HIGH);
       led = 1;
+      relayActive = true;
       if(ui_ThermostatStatus != NULL) {
         lv_label_set_text(ui_ThermostatStatus, "COOLING");
         lv_obj_set_style_text_color(ui_ThermostatStatus, lv_color_hex(0x0066FF), LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -176,10 +211,25 @@ void loop()
       }
     }
   } else { // Off mode
+    digitalWrite(11, LOW);
     if(ui_ThermostatStatus != NULL) {
       lv_label_set_text(ui_ThermostatStatus, "OFF");
       lv_obj_set_style_text_color(ui_ThermostatStatus, lv_color_hex(0x888888), LV_PART_MAIN | LV_STATE_DEFAULT);
     }
+  }
+
+  // Send data over BLE at regular intervals
+  unsigned long now = millis();
+  if (now - lastBLEUpdate >= BLE_UPDATE_INTERVAL) {
+    lastBLEUpdate = now;
+    ThermostatData data = {
+      .currentTemp = current_temp,
+      .currentHumidity = current_humidity,
+      .targetTemp = target_temperature,
+      .mode = thermostat_mode,
+      .relayActive = relayActive
+    };
+    updateBLEData(data);
   }
 
   lv_timer_handler(); /* let the GUI do its work */
