@@ -1,4 +1,4 @@
-# WirelessThermo Server
+# WirelessThermo Gateway
 
 IoT gateway running on an ESP32-C3 (Lolin C3 Mini) that bridges the wireless thermostat system to your network. Provides WiFi connectivity, an MQTT client for home automation integration, an embedded web interface for configuration and monitoring, and a small OLED status display.
 
@@ -142,7 +142,7 @@ pio device monitor -b 115200
 ## Project Structure
 
 ```
-wirelessthermo_server/
+wirelessthermo_gateway/
 ├── include/
 │   ├── config.h      # Configuration struct and SPIFFS interface
 │   ├── display.h     # OLED display state and functions

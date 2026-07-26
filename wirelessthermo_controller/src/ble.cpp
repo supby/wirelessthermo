@@ -28,7 +28,7 @@ class ServerCallbacks : public BLEServerCallbacks {
     }
 };
 
-// Callback class for handling characteristic write events (commands from server)
+// Callback class for handling characteristic write events (commands from gateway)
 class CharacteristicCallbacks : public BLECharacteristicCallbacks {
     void onWrite(BLECharacteristic* pCharacteristic) {
         std::string value = pCharacteristic->getValue();

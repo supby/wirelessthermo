@@ -1,4 +1,4 @@
-# WirelessThermo Client
+# WirelessThermo Controller
 
 Touchscreen thermostat controller running on an ESP32-S3 with a 3.5" capacitive display. Reads temperature and humidity from a DHT22 sensor, displays a full thermostat UI built with LVGL, and controls a heating/cooling output based on user-defined target temperature.
 
@@ -109,7 +109,7 @@ pio device monitor -b 115200
 ## Project Structure
 
 ```
-wirelessthermo_client/
+wirelessthermo_controller/
 ├── include/
 │   ├── FT6236.h          # Touch controller driver
 │   ├── LGFX_Config.h     # Display SPI/panel configuration

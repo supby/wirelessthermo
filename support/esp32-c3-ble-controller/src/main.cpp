@@ -94,9 +94,9 @@ bool connectToServer() {
 
 void setup() {
   Serial0.begin(115200);
-  Serial0.println("Starting BLE Client application...");
+  Serial0.println("Starting BLE Controller application...");
   
-  BLEDevice::init("ESP32_BLE_Client");
+  BLEDevice::init("ESP32_BLE_Controller");
 
   // Scan for servers
   BLEScan* pBLEScan = BLEDevice::getScan();

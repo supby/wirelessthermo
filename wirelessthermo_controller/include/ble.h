@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 
-// BLE Service and Characteristic UUIDs (shared with server)
+// BLE Service and Characteristic UUIDs (shared with gateway)
 #define BLE_SERVICE_UUID        "4fafc201-1fb5-459e-8fcc-c5c9c331914b"
 #define BLE_CHARACTERISTIC_UUID "beb5483e-36e1-4688-b7f5-ea07361b26a8"
 
@@ -18,7 +18,7 @@ struct ThermostatData {
     bool relayActive;
 };
 
-// Command structure received from server via BLE write
+// Command structure received from gateway via BLE write
 struct ThermostatCommand {
     bool hasNewTarget;
     int newTargetTemp;
@@ -35,7 +35,7 @@ void updateBLEData(const ThermostatData &data);
 // Check if a BLE client is connected
 bool isBLEConnected();
 
-// Check if a command was received from the server
+// Check if a command was received from the gateway
 bool hasBLECommand();
 
 // Get the last received command (clears the pending flag)

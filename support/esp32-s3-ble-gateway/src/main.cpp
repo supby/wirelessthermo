@@ -32,10 +32,10 @@ class MyServerCallbacks: public BLEServerCallbacks {
 
 void setup() {
   Serial.begin(115200);
-  Serial.println("Starting BLE Server!");
+  Serial.println("Starting BLE Gateway!");
 
   // Initialize the BLE device
-  BLEDevice::init("ESP32_BLE_Server");
+  BLEDevice::init("ESP32_BLE_Gateway");
   
   // Create the BLE Server
   pServer = BLEDevice::createServer();

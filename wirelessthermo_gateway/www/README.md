@@ -1,6 +1,6 @@
 # WirelessThermo Web UI
 
-React single-page application that serves as the configuration and monitoring interface for the WirelessThermo server. The built output is embedded directly into the ESP32-C3 firmware flash and served over HTTP on port 80.
+React single-page application that serves as the configuration and monitoring interface for the WirelessThermo gateway. The built output is embedded directly into the ESP32-C3 firmware flash and served over HTTP on port 80.
 
 ## Pages
 

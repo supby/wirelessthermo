@@ -139,7 +139,7 @@ void loop()
   int current_temp = (int)dht.readTemperature();
   int current_humidity = (int)dht.readHumidity();
   
-  // Handle incoming BLE commands from server
+  // Handle incoming BLE commands from gateway
   if (hasBLECommand()) {
     ThermostatCommand cmd = getBLECommand();
     if (cmd.hasNewTarget) {

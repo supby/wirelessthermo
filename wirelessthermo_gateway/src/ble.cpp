@@ -23,7 +23,7 @@ static ThermostatData latestData = {0, 0, 0, 0, false, false};
 static unsigned long lastScanAttempt = 0;
 const unsigned long SCAN_INTERVAL = 10000;  // 10 seconds between scan attempts
 
-// Notification callback - receives thermostat data from the client
+// Notification callback - receives thermostat data from the controller
 static void notifyCallback(
     BLERemoteCharacteristic* pBLERemoteCharacteristic,
     uint8_t* pData,
