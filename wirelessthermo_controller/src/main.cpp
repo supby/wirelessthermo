@@ -1,12 +1,12 @@
-#include<Arduino.h>
+#include <Arduino.h>
 #include <lvgl.h>
 #include <stdbool.h>
 #include <Adafruit_Sensor.h>
 #include "FT6236.h"
-#include "ui.h"
 #include "DHT.h"
 #include "LGFX_Config.h"
 #include "ble.h"
+#include "ui_adapter.h"
 
 int led;
 const int i2c_touch_addr = TOUCH_I2C_ADD;
@@ -120,7 +120,7 @@ void setup()
   indev_drv.read_cb = my_touchpad_read;
   lv_indev_drv_register( &indev_drv );
   
-  ui_init();
+  ui_adapter_init();
 
   // Initialize BLE Server
   initBLE();
@@ -135,7 +135,6 @@ static bool lastBLEConnected = false;
 
 void loop()
 {
-  char DHT_buffer[16];
   int current_temp = (int)dht.readTemperature();
   int current_humidity = (int)dht.readHumidity();
   
@@ -143,79 +142,52 @@ void loop()
   if (hasBLECommand()) {
     ThermostatCommand cmd = getBLECommand();
     if (cmd.hasNewTarget) {
-      target_temperature = cmd.newTargetTemp;
-      snprintf(DHT_buffer, sizeof(DHT_buffer), "%d°C", target_temperature);
-      if (ui_TargetTempValue != NULL) {
-        lv_label_set_text(ui_TargetTempValue, DHT_buffer);
-      }
+      ui_adapter_set_target_temp_value(cmd.newTargetTemp);
     }
     if (cmd.hasNewMode) {
-      thermostat_mode = cmd.newMode;
+      ui_adapter_set_mode(cmd.newMode);
     }
   }
 
   // Update Bluetooth status icon in UI
   bool bleConnected = isBLEConnected();
   if (bleConnected != lastBLEConnected) {
-    ui_update_bluetooth_status(bleConnected);
+    ui_adapter_set_bluetooth_status(bleConnected);
     lastBLEConnected = bleConnected;
   }
 
   // Update thermostat screen
-  if(ui_CurrentTempValue != NULL) {
-    snprintf(DHT_buffer, sizeof(DHT_buffer), "%d°C", current_temp);
-    lv_label_set_text(ui_CurrentTempValue, DHT_buffer);
-  }
-  
-  if(ui_HumidityLabel != NULL) {
-    snprintf(DHT_buffer, sizeof(DHT_buffer), "Humidity: %d%%", current_humidity);
-    lv_label_set_text(ui_HumidityLabel, DHT_buffer);
-  }
+  ui_adapter_set_current_temp(current_temp);
+  ui_adapter_set_humidity(current_humidity);
 
   // Thermostat control logic
+  int target_temperature = ui_adapter_get_target_temp();
+  int thermostat_mode = ui_adapter_get_mode();
   bool relayActive = false;
+
   if(thermostat_mode == 1) { // Heating mode
     if(current_temp < target_temperature) {
-      // Turn on heating (LED represents heating element)
       digitalWrite(11, HIGH);
       led = 1;
       relayActive = true;
-      if(ui_ThermostatStatus != NULL) {
-        lv_label_set_text(ui_ThermostatStatus, "HEATING");
-        lv_obj_set_style_text_color(ui_ThermostatStatus, lv_color_hex(0xFF6600), LV_PART_MAIN | LV_STATE_DEFAULT);
-      }
+      ui_adapter_set_status(UI_STATUS_HEATING);
     } else {
-      // Turn off heating
       digitalWrite(11, LOW);
-      if(ui_ThermostatStatus != NULL) {
-        lv_label_set_text(ui_ThermostatStatus, "IDLE");
-        lv_obj_set_style_text_color(ui_ThermostatStatus, lv_color_hex(0x00AA00), LV_PART_MAIN | LV_STATE_DEFAULT);
-      }
+      ui_adapter_set_status(UI_STATUS_IDLE);
     }
   } else if(thermostat_mode == 2) { // Cooling mode
     if(current_temp > target_temperature) {
-      // Turn on cooling
       digitalWrite(11, HIGH);
       led = 1;
       relayActive = true;
-      if(ui_ThermostatStatus != NULL) {
-        lv_label_set_text(ui_ThermostatStatus, "COOLING");
-        lv_obj_set_style_text_color(ui_ThermostatStatus, lv_color_hex(0x0066FF), LV_PART_MAIN | LV_STATE_DEFAULT);
-      }
+      ui_adapter_set_status(UI_STATUS_COOLING);
     } else {
-      // Turn off cooling
       digitalWrite(11, LOW);
-      if(ui_ThermostatStatus != NULL) {
-        lv_label_set_text(ui_ThermostatStatus, "IDLE");
-        lv_obj_set_style_text_color(ui_ThermostatStatus, lv_color_hex(0x00AA00), LV_PART_MAIN | LV_STATE_DEFAULT);
-      }
+      ui_adapter_set_status(UI_STATUS_IDLE);
     }
   } else { // Off mode
     digitalWrite(11, LOW);
-    if(ui_ThermostatStatus != NULL) {
-      lv_label_set_text(ui_ThermostatStatus, "OFF");
-      lv_obj_set_style_text_color(ui_ThermostatStatus, lv_color_hex(0x888888), LV_PART_MAIN | LV_STATE_DEFAULT);
-    }
+    ui_adapter_set_status(UI_STATUS_OFF);
   }
 
   // Send data over BLE at regular intervals
@@ -232,6 +204,6 @@ void loop()
     updateBLEData(data);
   }
 
-  lv_timer_handler(); /* let the GUI do its work */
+  ui_adapter_tick();
   delay( 5 );
 }
