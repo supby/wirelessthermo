@@ -1,5 +1,6 @@
 #include "ui_adapter.h"
 #include "ui/ui.h"
+#include "ui/actions.h"
 #include <lvgl.h>
 #include <stdio.h>
 
@@ -69,6 +70,15 @@ void ui_adapter_set_target_temp_value(int temp_celsius)
 void ui_adapter_set_mode(int mode)
 {
     thermostat_mode = mode;
+}
+
+// --- UI Actions (called from EEZ-generated UI code) ---
+
+extern "C" void action_target_temperature_changed(lv_event_t *e)
+{
+    lv_obj_t *arc = lv_event_get_target(e);
+    int value = lv_arc_get_value(arc);
+    target_temperature = value;
 }
 
 // --- LVGL Tick ---

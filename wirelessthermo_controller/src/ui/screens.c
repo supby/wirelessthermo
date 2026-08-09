@@ -27,13 +27,38 @@ void create_screen_main() {
     objects.main = obj;
     lv_obj_set_pos(obj, 0, 0);
     lv_obj_set_size(obj, 480, 320);
+    lv_obj_set_style_bg_color(obj, lv_color_hex(0x2c2828), LV_PART_MAIN | LV_STATE_DEFAULT);
     {
         lv_obj_t *parent_obj = obj;
         {
+            // targetTemperatureSetter
+            lv_obj_t *obj = lv_arc_create(parent_obj);
+            objects.target_temperature_setter = obj;
+            lv_obj_set_pos(obj, 118, 37);
+            lv_obj_set_size(obj, 238, 261);
+            lv_arc_set_range(obj, 0, 35);
+            lv_arc_set_value(obj, 25);
+            lv_obj_add_event_cb(obj, action_target_temperature_changed, LV_EVENT_VALUE_CHANGED, (void *)0);
+        }
+        {
+            // targetTemperatureView
             lv_obj_t *obj = lv_label_create(parent_obj);
-            lv_obj_set_pos(obj, 196, 144);
+            objects.target_temperature_view = obj;
+            lv_obj_set_pos(obj, 207, 160);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, 41);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0x51b3e9), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_26, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "26°C");
+        }
+        {
+            // currentTemperatureView
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.current_temperature_view = obj;
+            lv_obj_set_pos(obj, 180, 97);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_label_set_text_static(obj, "Hello, world!");
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_38, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text_static(obj, "26.5°C");
         }
     }
     

@@ -7,6 +7,8 @@
 extern "C" {
 #endif
 
+extern void action_target_temperature_changed(lv_event_t * e);
+
 #ifdef __cplusplus
 }
 #endif

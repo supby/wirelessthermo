@@ -1,5 +1,9 @@
 {
   "navigation": {
+    "selectedUserPageObject": "[eez_ui.eez-project]:/userPages/0",
+    "selectedStyleObject": "[eez_ui.eez-project]:/lvglStyles/styles/-1",
+    "selectedThemeObject": "[eez_ui.eez-project]:/themes/0",
+    "selectedThemeColorObject": "[eez_ui.eez-project]:/colors/-1",
     "subnavigationSelectedItems": {}
   },
   "layoutModel": {
@@ -185,7 +189,6 @@
               "type": "tabset",
               "id": "EDITORS",
               "weight": 65,
-              "selected": 1,
               "enableDeleteWhenEmpty": false,
               "enableClose": false,
               "children": [
@@ -453,10 +456,22 @@
               "type": "tabset",
               "id": "RUNTIME-EDITORS",
               "weight": 1,
-              "selected": -1,
               "enableDeleteWhenEmpty": false,
               "enableClose": false,
-              "children": []
+              "children": [
+                {
+                  "type": "tab",
+                  "id": "#7ef0a74a-0893-4665-b4b6-ea74aaabaf2a",
+                  "name": "Main",
+                  "component": "editor",
+                  "config": {
+                    "objectPath": "[eez_ui.eez-project]:/userPages/0",
+                    "permanent": false
+                  },
+                  "icon": "svg:page"
+                }
+              ],
+              "active": true
             },
             {
               "type": "row",
@@ -851,7 +866,8 @@
                       "component": "styles",
                       "enableClose": false
                     }
-                  ]
+                  ],
+                  "active": true
                 },
                 {
                   "type": "tabset",
@@ -909,7 +925,8 @@
                       "component": "themes",
                       "enableClose": false
                     }
-                  ]
+                  ],
+                  "active": true
                 },
                 {
                   "type": "tabset",
@@ -1062,11 +1079,17 @@
   "objects": {
     "[eez_ui.eez-project]:/userPages/0[flow-state]": {
       "selectionFront": {},
-      "selectionBack": {},
+      "selectionBack": {
+        "0": {
+          "0": {
+            "$selected": true
+          }
+        }
+      },
       "transform": {
         "translate": {
-          "x": -400,
-          "y": -240
+          "x": -240,
+          "y": -160
         },
         "scale": 1
       },
@@ -1076,6 +1099,9 @@
         "secondToPx": 200,
         "scrollLeft": 0
       }
+    },
+    "[eez_ui.eez-project]:/lvglStyles/styles[tree-state]": {
+      "0": {}
     }
   },
   "activeOutputSection": 0,
@@ -1084,6 +1110,7 @@
   "searchMatchWholeWord": false,
   "replaceEnabled": false,
   "replaceText": "",
+  "pageRuntimeFrontFace": false,
   "breakpoints": {},
   "watchExpressions": [],
   "showComponentDescriptions": true,
@@ -1091,7 +1118,9 @@
   "selectedStylePropertyName": "",
   "lvglPart": "MAIN",
   "lvglState": "DEFAULT",
-  "lvglExpandedPropertiesGroup": [],
+  "lvglExpandedPropertiesGroup": [
+    "TEXT"
+  ],
   "showInactiveFlowsInDebugger": true,
   "globalFlowZoom": true,
   "flowZoom": 1,
