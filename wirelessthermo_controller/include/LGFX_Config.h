@@ -43,10 +43,10 @@ class LGFX : public lgfx::LGFX_Device
         cfg.pin_cs = LCD_CS;
         cfg.pin_rst = LCD_RST;
         cfg.pin_busy = -1;
-        cfg.memory_width = 480;
-        cfg.memory_height = 320;
-        cfg.panel_width = 480;
-        cfg.panel_height = 320;
+        cfg.memory_width = 320;
+        cfg.memory_height = 480;
+        cfg.panel_width = 320;
+        cfg.panel_height = 480;
         cfg.offset_x = 0;
         cfg.offset_y = 0;
         cfg.offset_rotation = 0;
