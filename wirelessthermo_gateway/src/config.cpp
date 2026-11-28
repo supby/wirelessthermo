@@ -39,8 +39,8 @@ bool loadConfiguration() {
     config.mqttPassword = doc["mqttPassword"].as<String>();
     config.mqttTopicPrefix = doc["mqttTopicPrefix"] | "wirelessthermo";
     config.mqttEnabled = doc["mqttEnabled"] | false;
-    config.otInPin = doc["otInPin"] | 4;
-    config.otOutPin = doc["otOutPin"] | 5;
+    config.otInPin = doc["otInPin"] | 8;
+    config.otOutPin = doc["otOutPin"] | 10;
     config.chMaxSetpoint = doc["chMaxSetpoint"] | 75.0f;
     config.failsafeTimeoutMin = doc["failsafeTimeoutMin"] | 15;
     config.failsafeSetpoint = doc["failsafeSetpoint"] | 40.0f;

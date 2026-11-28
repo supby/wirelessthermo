@@ -9,7 +9,7 @@ It is also an **OpenTherm master**: through an OpenTherm adapter it controls the
 | Component | Details |
 |-----------|---------|
 | MCU | ESP32-C3 (Lolin C3 Mini) |
-| Display | SSD1306 OLED, 128×64 pixels (I2C) |
+| Display | SSD1306 OLED, 128×64 pixels (I2C), optional |
 | Flash Storage | SPIFFS for persistent configuration |
 | OpenTherm adapter | Ihor Melnyk / DIYLESS style master adapter (opto-isolated) |
 
@@ -18,9 +18,11 @@ It is also an **OpenTherm master**: through an OpenTherm adapter it controls the
 | Function | GPIO |
 |----------|------|
 | I2C SDA (OLED) | 6 |
-| I2C SCL (OLED) | 8 |
-| OpenTherm IN (adapter → ESP, from boiler) | 4 (configurable, `otInPin`) |
-| OpenTherm OUT (ESP → adapter, to boiler) | 5 (configurable, `otOutPin`) |
+| I2C SCL (OLED) | 5 |
+| OpenTherm IN (adapter → ESP, from boiler) | 8 = hat pin D2 (configurable, `otInPin`) |
+| OpenTherm OUT (ESP → adapter, to boiler) | 10 = hat pin D1 (configurable, `otOutPin`) |
+
+The OpenTherm adapter is an Ihor Melnyk / DIYLESS master shield in D1-mini format, stacked as a hat on the C3 Mini. On the C3 Mini the D1-mini header positions are D1 = GPIO 10, D2 = GPIO 8, D3 = GPIO 7 (onboard RGB LED), D4 = GPIO 6. The shield uses D2 for IN and D1 for OUT, so the OLED is wired to SDA 6 / SCL 5. Don't put anything else on GPIO 8 or 10.
 
 ### Boiler wiring
 
@@ -176,7 +178,7 @@ A React single-page application embedded directly in firmware flash. Built with 
 |-----|---------|---------|
 | `wifiSsid`, `wifiPassword` | | WiFi credentials |
 | `mqttServer`, `mqttPort`, `mqttUsername`, `mqttPassword`, `mqttTopicPrefix`, `mqttEnabled` | `1883`, `wirelessthermo` | MQTT broker |
-| `otInPin` / `otOutPin` | `4` / `5` | OpenTherm adapter GPIOs |
+| `otInPin` / `otOutPin` | `8` / `10` | OpenTherm adapter GPIOs (hat D2 / D1) |
 | `chMaxSetpoint` | `75` | Max flow setpoint, °C |
 | `failsafeTimeoutMin` | `15` | Minutes without an HA command before the fail-safe (1–1440) |
 | `failsafeSetpoint` | `40` | Fail-safe flow setpoint, °C; `0` = CH off |
@@ -199,6 +201,8 @@ npm run build:embed
 The dev environment includes a mock Express server that simulates the device API.
 
 ## OLED Display
+
+The display is optional. At boot the firmware probes I2C address `0x3C` on SDA 6 / SCL 5. If nothing answers, it logs a warning and runs without a display, and the web server, MQTT and OpenTherm all work as normal. If you connect the OLED later, reboot so it is detected.
 
 Shows at-a-glance device status (refreshed every 2 s):
 - "BLE" when the controller is connected, WiFi icon (connected) or "AP" text (access point mode)

@@ -19,9 +19,10 @@ struct Config {
     String mqttTopicPrefix = "wirelessthermo";
     bool mqttEnabled = false;
 
-    // OpenTherm adapter pins (OLED uses GPIO 6/8)
-    int otInPin = 4;               // adapter output -> ESP input (from boiler)
-    int otOutPin = 5;              // ESP output -> adapter input (to boiler)
+    // OpenTherm adapter pins: Ihor Melnyk / DIYLESS D1-mini hat on a Lolin C3 Mini
+    // (OLED uses GPIO 6/5)
+    int otInPin = 8;               // hat D2: adapter output -> ESP input (from boiler)
+    int otOutPin = 10;             // hat D1: ESP output -> adapter input (to boiler)
 
     // Boiler control
     float chMaxSetpoint = 75.0;    // upper limit for the flow setpoint, °C

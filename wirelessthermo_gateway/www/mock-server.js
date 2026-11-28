@@ -15,8 +15,8 @@ const mockData = {
     "mqttPassword": "testPassword2",
     "mqttTopicPrefix": "wirelessthermo/device01",
     "mqttEnabled": true,
-    "otInPin": 4,
-    "otOutPin": 5,
+    "otInPin": 8,
+    "otOutPin": 10,
     "chMaxSetpoint": 75,
     "failsafeTimeoutMin": 15,
     "failsafeSetpoint": 40

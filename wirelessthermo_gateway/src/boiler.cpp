@@ -1,6 +1,7 @@
 #include "boiler.h"
 #include "config.h"
 #include "log.h"
+#include "display.h"
 #include <OpenTherm.h>
 
 // ---- Tunables -------------------------------------------------------------
@@ -201,6 +202,11 @@ void initBoiler() {
 
     LOG_INFO_F("Initializing OpenTherm master (in=GPIO%d, out=GPIO%d), fail-safe %d min -> %.1f C",
                cfg.otInPin, cfg.otOutPin, failsafeTimeoutMin, failsafeSetpoint);
+
+    if (cfg.otInPin == SDA_PIN || cfg.otInPin == SLC_PIN || cfg.otOutPin == SDA_PIN || cfg.otOutPin == SLC_PIN) {
+        LOG_ERROR_F("OpenTherm pins (%d/%d) clash with the OLED I2C pins (%d/%d)",
+                    cfg.otInPin, cfg.otOutPin, SDA_PIN, SLC_PIN);
+    }
 
     ot = new OpenTherm(cfg.otInPin, cfg.otOutPin);
     ot->begin(onResponse);

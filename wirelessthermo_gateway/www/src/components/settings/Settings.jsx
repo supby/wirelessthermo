@@ -220,12 +220,12 @@ function Settings() {
             <h3>Boiler (OpenTherm)</h3>
             <div className="form-group">
               <label htmlFor="otInPin">OpenTherm IN pin (GPIO):</label>
-              <input type="number" id="otInPin" name="otInPin" value={config.otInPin ?? 4}
+              <input type="number" id="otInPin" name="otInPin" value={config.otInPin ?? 8}
                 onChange={handleChange} className="form-control" min="0" max="21" />
             </div>
             <div className="form-group">
               <label htmlFor="otOutPin">OpenTherm OUT pin (GPIO):</label>
-              <input type="number" id="otOutPin" name="otOutPin" value={config.otOutPin ?? 5}
+              <input type="number" id="otOutPin" name="otOutPin" value={config.otOutPin ?? 10}
                 onChange={handleChange} className="form-control" min="0" max="21" />
             </div>
             <div className="form-group">
