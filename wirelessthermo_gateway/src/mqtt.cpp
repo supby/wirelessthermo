@@ -98,6 +98,11 @@ void handleMQTTLoop() {
         return;
     }
     
+    // No point trying (each attempt blocks ~3 s) without a WiFi connection
+    if (WiFi.status() != WL_CONNECTED) {
+        return;
+    }
+
     // Check if we need to reconnect
     if (!mqttClient.connected()) {
         unsigned long now = millis();

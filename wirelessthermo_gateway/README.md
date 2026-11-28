@@ -24,7 +24,7 @@ It is also an **OpenTherm master**: through an OpenTherm adapter it controls the
 
 The OpenTherm adapter is an Ihor Melnyk / DIYLESS master shield in D1-mini format, stacked as a hat on the C3 Mini. On the C3 Mini the D1-mini header positions are D1 = GPIO 10, D2 = GPIO 8, D3 = GPIO 7 (onboard RGB LED), D4 = GPIO 6. The shield uses D2 for IN and D1 for OUT, so the OLED is wired to SDA 6 / SCL 5. Don't put anything else on GPIO 8 or 10.
 
-**Don't stack the hat directly on the C3 Mini.** The board's antenna is weak, and with the hat on top of it the gateway's WiFi was not visible at all; without the hat it was seen at 70–85 % from about a metre away. Mount the hat beside the C3, or lift it well clear of the antenna end, and wire IN (GPIO 8), OUT (GPIO 10), power and GND. The firmware also keeps the WiFi TX power at 8.5 dBm, the usual fix for this board.
+**Don't stack the hat directly on the C3 Mini.** The board's antenna is weak, and with the hat on top of it the gateway's WiFi was not visible at all; without the hat it was seen at 70–85 % from about a metre away. Mount the hat beside the C3, or lift it well clear of the antenna end, and wire IN (GPIO 8), OUT (GPIO 10), power and GND. The firmware keeps the WiFi TX power at 5 dBm: with the hat stacked on, 8.5 dBm (the usual fix for this board) could not join the home WiFi, while 5 dBm could.
 
 ### Boiler wiring
 

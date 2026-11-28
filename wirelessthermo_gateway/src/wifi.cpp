@@ -12,13 +12,14 @@ const int CONNECTION_TIMEOUT = 10000;         // WiFi connection timeout in mill
 const unsigned long RETRY_INTERVAL = 60000;   // retry the saved network every 60 s in setup mode
 const unsigned long RETRY_WINDOW = 15000;     // how long one background attempt may take
 
-// The Lolin C3 Mini's antenna is marginal: keep TX power low (8.5 dBm is
-// the usual fix for this board; at 15 dBm and above the access point was
-// invisible). Also, nothing may sit over the antenna end of the board - with
+// The Lolin C3 Mini's antenna is marginal: keep TX power low. 8.5 dBm is
+// the usual fix for this board, but with the OpenTherm hat stacked on top
+// it could not join the home WiFi while 5 dBm could (at 15 dBm and above
+// even the access point was invisible). Also, nothing may sit over the antenna end of the board - with
 // the OpenTherm hat stacked on top the access point could not be seen at all.
 // The driver resets the power when an interface starts, so it is applied on
 // the START events and re-checked every 10 s.
-static const wifi_power_t TX_POWER = WIFI_POWER_8_5dBm;
+static const wifi_power_t TX_POWER = WIFI_POWER_5dBm;
 
 static bool setupMode = false;
 static bool retrying = false;
