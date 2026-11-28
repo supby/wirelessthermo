@@ -7,6 +7,13 @@
 
 #define FLASH_FS SPIFFS
 
+#ifndef OT_IN_PIN_DEFAULT
+#define OT_IN_PIN_DEFAULT 8
+#endif
+#ifndef OT_OUT_PIN_DEFAULT
+#define OT_OUT_PIN_DEFAULT 10
+#endif
+
 
 // Default configuration
 struct Config {
@@ -19,10 +26,9 @@ struct Config {
     String mqttTopicPrefix = "wirelessthermo";
     bool mqttEnabled = false;
 
-    // OpenTherm adapter pins: Ihor Melnyk / DIYLESS D1-mini hat on a Lolin C3 Mini
-    // (OLED uses GPIO 6/5)
-    int otInPin = 8;               // hat D2: adapter output -> ESP input (from boiler)
-    int otOutPin = 10;             // hat D1: ESP output -> adapter input (to boiler)
+    // OpenTherm adapter pins: per-board defaults from platformio.ini
+    int otInPin = OT_IN_PIN_DEFAULT;    // adapter output -> ESP input (from boiler)
+    int otOutPin = OT_OUT_PIN_DEFAULT;  // ESP output -> adapter input (to boiler)
 
     // Boiler control
     float chMaxSetpoint = 75.0;    // upper limit for the flow setpoint, °C

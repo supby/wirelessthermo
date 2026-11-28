@@ -1,18 +1,23 @@
 #define DEBUG 1  // Set to 0 to disable all logging
 
-// Serial device for logging: the C3's native USB (USB_CDC_ON_BOOT=1), so the
-// log shows up on /dev/ttyACM0 / `pio device monitor`
+// Serial device for logging. On the C3 this is the native USB
+// (USB_CDC_ON_BOOT=1, /dev/ttyACM0); on the ESP32 it is UART0 behind the
+// board's USB-serial chip (/dev/ttyUSB0)
 #define LOG_DEVICE Serial
 
 #if DEBUG
   // Never block on USB: wait at most 1.5 s for a host at boot, and drop log
   // output (instead of stalling 100 ms per write) when nobody is reading
+  #if ARDUINO_USB_CDC_ON_BOOT
   #define LOG_INIT(baud_rate) do { \
       LOG_DEVICE.setTxTimeoutMs(0); \
       LOG_DEVICE.begin(baud_rate); \
       unsigned long _t0 = millis(); \
       while (!LOG_DEVICE && millis() - _t0 < 1500) { delay(10); } \
     } while(0)
+  #else
+  #define LOG_INIT(baud_rate) do { LOG_DEVICE.begin(baud_rate); } while(0)
+  #endif
   
   #define LOG_PRINT(message) LOG_DEVICE.print(message)
   #define LOG_PRINTLN(message) LOG_DEVICE.println(message)
