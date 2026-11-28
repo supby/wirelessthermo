@@ -19,7 +19,10 @@ const unsigned long RETRY_WINDOW = 15000;     // how long one background attempt
 // the OpenTherm hat stacked on top the access point could not be seen at all.
 // The driver resets the power when an interface starts, so it is applied on
 // the START events and re-checked every 10 s.
-static const wifi_power_t TX_POWER = WIFI_POWER_5dBm;
+#ifndef WIFI_TX_POWER
+#define WIFI_TX_POWER WIFI_POWER_5dBm
+#endif
+static const wifi_power_t TX_POWER = WIFI_TX_POWER;  // per board, platformio.ini
 
 static bool setupMode = false;
 static bool retrying = false;

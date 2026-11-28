@@ -48,6 +48,7 @@ static void refreshDisplay() {
 void setup() {  
   LOG_INIT(115200);
   LOG_PRINTLN_F("Logging system initialized");
+  LOG_INFO_F("%s, firmware %s", GATEWAY_MODEL, FIRMWARE_VERSION);
   
   initDisplay();
   

@@ -18,6 +18,12 @@
 #define HA_DISCOVERY_PREFIX "homeassistant"
 #define FIRMWARE_VERSION "1.1.0"
 
+// Device model shown in Home Assistant and on the status page.
+// Set per board in platformio.ini (build_flags: -D GATEWAY_MODEL=...)
+#ifndef GATEWAY_MODEL
+#define GATEWAY_MODEL "ESP32 OpenTherm gateway"
+#endif
+
 // Publish retained discovery configs for all boiler entities
 void publishDiscovery();
 

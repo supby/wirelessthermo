@@ -10,8 +10,15 @@
 #define OLED_RESET    -1  // Reset pin # (or -1 if not used)
 #define SCREEN_ADDRESS 0x3C // Common I2C address for most OLED displays
 
-#define SDA_PIN 6
-#define SLC_PIN 5   // GPIO 8/10 are taken by the OpenTherm hat (D2/D1)
+// Per board, from platformio.ini build_flags
+#ifndef OLED_SDA_PIN
+#define OLED_SDA_PIN 6
+#endif
+#ifndef OLED_SCL_PIN
+#define OLED_SCL_PIN 5
+#endif
+#define SDA_PIN OLED_SDA_PIN
+#define SLC_PIN OLED_SCL_PIN
 
 #define TEXT_SIZE 1
 

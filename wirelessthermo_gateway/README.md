@@ -1,6 +1,6 @@
 # WirelessThermo Gateway
 
-IoT gateway running on an ESP32-C3 (Lolin C3 Mini) that bridges the wireless thermostat system to your network. Provides WiFi connectivity, an MQTT client for home automation integration, an embedded web interface for configuration and monitoring, and a small OLED status display.
+IoT gateway running on an ESP32 (ESP32-WROOM-32U dev board, recommended) or an ESP32-C3 (Lolin C3 Mini) that bridges the wireless thermostat system to your network. Provides WiFi connectivity, an MQTT client for home automation integration, an embedded web interface for configuration and monitoring, and a small OLED status display.
 
 It is also an **OpenTherm master**: through an OpenTherm adapter it controls the gas boiler (De Dietrich MCR3 Plus, `On/off OT` terminals) on behalf of Home Assistant, which finds it via MQTT Discovery.
 
@@ -8,21 +8,33 @@ It is also an **OpenTherm master**: through an OpenTherm adapter it controls the
 
 | Component | Details |
 |-----------|---------|
-| MCU | ESP32-C3 (Lolin C3 Mini) |
-| Display | SSD1306 OLED, 128×64 pixels (I2C), optional |
+| MCU | ESP32 dev board with ESP32-WROOM-32U (external antenna, **recommended**), or ESP32-C3 (Lolin C3 Mini) |
+| Display | SSD1306 OLED, 128×64 pixels (I2C, 3.3 V), optional |
 | Flash Storage | SPIFFS for persistent configuration |
 | OpenTherm adapter | Ihor Melnyk / DIYLESS style master adapter (opto-isolated) |
 
-### Pin Map
+### Boards
 
-| Function | GPIO |
-|----------|------|
-| I2C SDA (OLED) | 6 |
-| I2C SCL (OLED) | 5 |
-| OpenTherm IN (adapter → ESP, from boiler) | 8 = hat pin D2 (configurable, `otInPin`) |
-| OpenTherm OUT (ESP → adapter, to boiler) | 10 = hat pin D1 (configurable, `otOutPin`) |
+The board is chosen at build time with the PlatformIO environment. Pins, WiFi TX power and the model name (shown in Home Assistant, on the status page and in the boot log) come from that environment's `build_flags` in `platformio.ini`; the OpenTherm pins can still be changed later in the web UI.
 
-The OpenTherm adapter is an Ihor Melnyk / DIYLESS master shield in D1-mini format, stacked as a hat on the C3 Mini. On the C3 Mini the D1-mini header positions are D1 = GPIO 10, D2 = GPIO 8, D3 = GPIO 7 (onboard RGB LED), D4 = GPIO 6. The shield uses D2 for IN and D1 for OUT, so the OLED is wired to SDA 6 / SCL 5. Don't put anything else on GPIO 8 or 10.
+| | `esp32dev` (recommended) | `lolin_c3_mini` |
+|---|---|---|
+| Board | ESP32 dev board, ESP32-WROOM-32U | Lolin C3 Mini |
+| Antenna | external, u.FL. **Never power it without the antenna** | weak PCB antenna |
+| WiFi TX power | 19.5 dBm | 5 dBm (see below) |
+| OpenTherm IN (adapter → ESP) | GPIO 19 | GPIO 8 (hat D2) |
+| OpenTherm OUT (ESP → adapter) | GPIO 18 | GPIO 10 (hat D1) |
+| OLED SDA / SCL | GPIO 21 / 22 | GPIO 6 / 5 |
+| Serial log | `/dev/ttyUSB0` (CP2102) | `/dev/ttyACM0` (native USB) |
+| Model name (`GATEWAY_MODEL`) | ESP32 (WROOM-32U) OpenTherm gateway | ESP32-C3 (Lolin C3 Mini) OpenTherm gateway |
+
+Power the adapter's logic side and the OLED from **3V3**, not 5V/VIN: their pull-ups would put 5 V on the ESP's data pins. On the ESP32, avoid GPIO 6–11 (internal flash), 0/2/5/12/15 (strapping) and 34–39 (input only, no pull-ups).
+
+Measured with the ESP32-WROOM-32U and its antenna: the setup access point was seen by a laptop at 77–94 % at every TX power from 5 to 19.5 dBm, and at 100 % at full power at about 1 m.
+
+#### Lolin C3 Mini notes
+
+The OpenTherm adapter here is an Ihor Melnyk / DIYLESS master shield in D1-mini format. On the C3 Mini the D1-mini header positions are D1 = GPIO 10, D2 = GPIO 8, D3 = GPIO 7 (onboard RGB LED), D4 = GPIO 6. The shield uses D2 for IN and D1 for OUT, so the OLED is wired to SDA 6 / SCL 5. Don't put anything else on GPIO 8 or 10.
 
 **Don't stack the hat directly on the C3 Mini.** The board's antenna is weak, and with the hat on top of it the gateway's WiFi was not visible at all; without the hat it was seen at 70–85 % from about a metre away. Mount the hat beside the C3, or lift it well clear of the antenna end, and wire IN (GPIO 8), OUT (GPIO 10), power and GND. The firmware keeps the WiFi TX power at 5 dBm: with the hat stacked on, 8.5 dBm (the usual fix for this board) could not join the home WiFi, while 5 dBm could.
 
@@ -181,7 +193,7 @@ A React single-page application embedded directly in firmware flash. Built with 
 |-----|---------|---------|
 | `wifiSsid`, `wifiPassword` | | WiFi credentials |
 | `mqttServer`, `mqttPort`, `mqttUsername`, `mqttPassword`, `mqttTopicPrefix`, `mqttEnabled` | `1883`, `wirelessthermo` | MQTT broker |
-| `otInPin` / `otOutPin` | `8` / `10` | OpenTherm adapter GPIOs (hat D2 / D1) |
+| `otInPin` / `otOutPin` | `19` / `18` (ESP32), `8` / `10` (C3) | OpenTherm adapter GPIOs |
 | `chMaxSetpoint` | `75` | Max flow setpoint, °C |
 | `failsafeTimeoutMin` | `15` | Minutes without an HA command before the fail-safe (1–1440) |
 | `failsafeSetpoint` | `40` | Fail-safe flow setpoint, °C; `0` = CH off |
@@ -205,7 +217,7 @@ The dev environment includes a mock Express server that simulates the device API
 
 ## OLED Display
 
-The display is optional. At boot the firmware probes I2C address `0x3C` on SDA 6 / SCL 5. If nothing answers, it logs a warning and runs without a display, and the web server, MQTT and OpenTherm all work as normal. If you connect the OLED later, reboot so it is detected.
+The display is optional. At boot the firmware probes I2C address `0x3C` on the board's SDA/SCL pins (see Boards). If nothing answers, it logs a warning and runs without a display, and the web server, MQTT and OpenTherm all work as normal. If you connect the OLED later, reboot so it is detected.
 
 Shows at-a-glance device status (refreshed every 2 s):
 - "BLE" when the controller is connected, WiFi icon (connected) or "AP" text (access point mode)
@@ -224,13 +236,13 @@ Requires [PlatformIO](https://platformio.org/).
 cd www && npm run build:embed && cd ..
 
 # Build firmware
-pio run -e lolin_c3_mini
+pio run -e esp32dev          # or: pio run -e lolin_c3_mini
 
 # Upload to device
-pio run -e lolin_c3_mini -t upload
+pio run -e esp32dev -t upload          # or -e lolin_c3_mini
 
 # Monitor serial output
-pio device monitor -b 115200   # log comes over the C3's native USB (/dev/ttyACM0)
+pio device monitor -b 115200   # ESP32: /dev/ttyUSB0, C3: /dev/ttyACM0
 ```
 
 ## Dependencies
