@@ -31,12 +31,12 @@ bool loadConfiguration() {
     }
   
     // Get the values from the JSON document
-    config.wifiSsid = doc["wifiSsid"].as<String>();
-    config.wifiPassword = doc["wifiPassword"].as<String>();
-    config.mqttServer = doc["mqttServer"].as<String>();
+    config.wifiSsid = doc["wifiSsid"] | "";
+    config.wifiPassword = doc["wifiPassword"] | "";
+    config.mqttServer = doc["mqttServer"] | "";
     config.mqttPort = doc["mqttPort"] | 1883;
-    config.mqttUsername = doc["mqttUsername"].as<String>();
-    config.mqttPassword = doc["mqttPassword"].as<String>();
+    config.mqttUsername = doc["mqttUsername"] | "";
+    config.mqttPassword = doc["mqttPassword"] | "";
     config.mqttTopicPrefix = doc["mqttTopicPrefix"] | "wirelessthermo";
     config.mqttEnabled = doc["mqttEnabled"] | false;
     config.otInPin = doc["otInPin"] | 8;

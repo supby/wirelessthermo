@@ -24,6 +24,8 @@ It is also an **OpenTherm master**: through an OpenTherm adapter it controls the
 
 The OpenTherm adapter is an Ihor Melnyk / DIYLESS master shield in D1-mini format, stacked as a hat on the C3 Mini. On the C3 Mini the D1-mini header positions are D1 = GPIO 10, D2 = GPIO 8, D3 = GPIO 7 (onboard RGB LED), D4 = GPIO 6. The shield uses D2 for IN and D1 for OUT, so the OLED is wired to SDA 6 / SCL 5. Don't put anything else on GPIO 8 or 10.
 
+**Don't stack the hat directly on the C3 Mini.** The board's antenna is weak, and with the hat on top of it the gateway's WiFi was not visible at all; without the hat it was seen at 70–85 % from about a metre away. Mount the hat beside the C3, or lift it well clear of the antenna end, and wire IN (GPIO 8), OUT (GPIO 10), power and GND. The firmware also keeps the WiFi TX power at 8.5 dBm, the usual fix for this board.
+
 ### Boiler wiring
 
 - The adapter's boiler side goes to the boiler's 2-wire **`On/off OT`** terminals (polarity-independent). It **replaces** the existing on/off room thermostat receiver there: only one device may be on those terminals, a contact in parallel shorts the OpenTherm bus.
@@ -66,9 +68,10 @@ The OpenTherm adapter is an Ihor Melnyk / DIYLESS master shield in D1-mini forma
 
 ## WiFi Behavior
 
-1. Attempts to connect to the configured SSID (10 s timeout)
-2. On success: operates in STA mode, displays IP
-3. On failure: creates AP named `wirelessthermo` (password: `wirelessthermo`) for initial setup
+1. No SSID saved: starts the setup access point `wirelessthermo` (password `wirelessthermo`) right away, at http://192.168.4.1
+2. SSID saved: tries to connect (10 s). On success it runs in STA mode.
+3. On failure: starts the setup access point, and keeps retrying the saved network every 60 s while no one is connected to the access point. Once the network is back (for example after the router has finished booting after a power cut), it leaves setup mode on its own.
+4. BLE (link to the controller) stays off in setup mode, because the C3 has a single radio. It starts once the gateway is on the home WiFi.
 
 ## Boiler control (OpenTherm)
 

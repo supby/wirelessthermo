@@ -27,10 +27,10 @@ static void refreshDisplay() {
   DisplayState displayState = {
     .init = false,
     .wifiConnected = WiFi.status() == WL_CONNECTED,
-    .apMode = WiFi.getMode() == WIFI_AP,
+    .apMode = isWiFiSetupMode(),
     .mqttConnected = isConnected(),
     .bleConnected = isBLEConnected(),
-    .ipAddress = WiFi.getMode() == WIFI_AP ? WiFi.softAPIP().toString() : WiFi.localIP().toString(),
+    .ipAddress = isWiFiSetupMode() ? WiFi.softAPIP().toString() : WiFi.localIP().toString(),
     .boilerShown = true,
     .otOnline = b.otOnline,
     .chEnabled = b.chEnabled,
@@ -56,10 +56,15 @@ void setup() {
   // Start the OpenTherm master early: the boiler expects regular traffic
   initBoiler();
 
-  // Initialize BLE first (doesn't need WiFi)
-  initBLE();
-
   initWiFi();
+
+  // The C3 has one radio: keep BLE off in setup (AP) mode so the access
+  // point stays usable. It starts once the gateway is on the home WiFi.
+  if (!isWiFiSetupMode()) {
+    initBLE();
+  } else {
+    LOG_INFO("Setup mode: BLE stays off until WiFi is configured");
+  }
   
   initMQTT();
   
@@ -70,6 +75,10 @@ void loop() {
   handleBoilerLoop();
   handleClient();
   handleMQTTLoop();
+  handleWiFiLoop();
+  if (!isBLEInitialized() && !isWiFiSetupMode()) {
+    initBLE();
+  }
   handleBLELoop();
   handleHALoop();
 
