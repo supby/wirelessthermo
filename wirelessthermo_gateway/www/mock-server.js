@@ -14,7 +14,12 @@ const mockData = {
     "mqttUsername": "testUser1",
     "mqttPassword": "testPassword2",
     "mqttTopicPrefix": "wirelessthermo/device01",
-    "mqttEnabled": true
+    "mqttEnabled": true,
+    "otInPin": 8,
+    "otOutPin": 10,
+    "chMaxSetpoint": 75,
+    "failsafeTimeoutMin": 15,
+    "failsafeSetpoint": 40
 };
 
 // Mock status data
@@ -31,8 +36,29 @@ const mockStatus = {
     "wifiConnected": true,
     "apModeEnabled": false,
     "mqttConnected": true,
-    "boilerActualTemp": 62.8,
-    "boilerTargetTemp": 65.0
+    "bleConnected": true,
+    "boiler": {
+        "otOnline": true,
+        "chRequested": true,
+        "dhwRequested": true,
+        "setpointRequested": 50.0,
+        "chEnabled": true,
+        "dhwEnabled": true,
+        "controlSetpoint": 50.0,
+        "failsafe": false,
+        "secondsSinceCommand": 42,
+        "flowTemp": 47.5,
+        "returnTemp": 39.0,
+        "dhwTemp": 48.0,
+        "modulation": 34,
+        "flame": true,
+        "chActive": true,
+        "dhwActive": false,
+        "fault": false,
+        "oemFaultCode": null,
+        "frames": 1234,
+        "errors": 2
+    }
 };
 
 // Mock API endpoints
@@ -64,9 +90,10 @@ app.get('/api/status', (req, res) => {
   }
   
   // Adjust boiler temperatures
-  statusData.boilerActualTemp = (Math.random() * 10 + 60).toFixed(1);
-  const targetVariation = Math.random() < 0.3 ? Math.random() * 5 - 2.5 : 0; // 30% chance to adjust target
-  statusData.boilerTargetTemp = (65.0 + targetVariation).toFixed(1);
+  statusData.boiler = {...mockStatus.boiler};
+  statusData.boiler.flowTemp = +(Math.random() * 6 + 45).toFixed(1);
+  statusData.boiler.returnTemp = +(statusData.boiler.flowTemp - 8).toFixed(1);
+  statusData.boiler.modulation = Math.floor(Math.random() * 60);
   
   res.json(statusData);
 });
@@ -85,6 +112,7 @@ app.post('/api/config', (req, res) => {
       status: 'success', 
       message: 'Configuration saved. Device will restart.' 
     });
+    simulateRestart();
   } catch (error) {
     // Log error and return error response
     console.error('Error saving config:', error);
@@ -128,11 +156,3 @@ function simulateRestart() {
     isRestarting = false;
   }, 10000);
 }
-
-// Hook the restart simulation into the config save endpoint
-const originalPost = app.routes.post.find(r => r.path === '/api/config');
-const originalHandler = originalPost.handlers[0];
-originalPost.handlers[0] = (req, res) => {
-  originalHandler(req, res);
-  simulateRestart();
-};

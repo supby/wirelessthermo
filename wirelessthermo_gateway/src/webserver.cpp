@@ -2,6 +2,9 @@
 #include "config.h"
 #include "log.h"
 #include "mqtt.h"
+#include "boiler.h"
+#include "ble.h"
+#include "ha.h"
 #include <WiFi.h>
 
 extern const uint8_t index_html_data[] asm("_binary_www_dist_embed_html_start");
@@ -12,7 +15,7 @@ WebServer server(80);
 void handleConfigGet() {
     Config config = getCurrentConfig();
 
-    StaticJsonDocument<512> doc;
+    StaticJsonDocument<1024> doc;
     
     doc["wifiSsid"] = config.wifiSsid;
     doc["wifiPassword"] = config.wifiPassword;
@@ -22,6 +25,11 @@ void handleConfigGet() {
     doc["mqttPassword"] = config.mqttPassword;
     doc["mqttTopicPrefix"] = config.mqttTopicPrefix;
     doc["mqttEnabled"] = config.mqttEnabled;
+    doc["otInPin"] = config.otInPin;
+    doc["otOutPin"] = config.otOutPin;
+    doc["chMaxSetpoint"] = config.chMaxSetpoint;
+    doc["failsafeTimeoutMin"] = config.failsafeTimeoutMin;
+    doc["failsafeSetpoint"] = config.failsafeSetpoint;
     
     String response;
     serializeJson(doc, response);
@@ -38,7 +46,7 @@ void handleConfigPost() {
     String body = server.arg("plain");
     
     // Parse JSON
-    StaticJsonDocument<512> doc;
+    StaticJsonDocument<1024> doc;
     DeserializationError error = deserializeJson(doc, body);
     
     if (error) {
@@ -80,6 +88,22 @@ void handleConfigPost() {
       config.mqttTopicPrefix = "wirelessthermo";  // Default value if not provided
     }
     
+    if (doc.containsKey("otInPin")) {
+      config.otInPin = doc["otInPin"].as<int>();
+    }
+    if (doc.containsKey("otOutPin")) {
+      config.otOutPin = doc["otOutPin"].as<int>();
+    }
+    if (doc.containsKey("chMaxSetpoint")) {
+      config.chMaxSetpoint = doc["chMaxSetpoint"].as<float>();
+    }
+    if (doc.containsKey("failsafeTimeoutMin")) {
+      config.failsafeTimeoutMin = doc["failsafeTimeoutMin"].as<int>();
+    }
+    if (doc.containsKey("failsafeSetpoint")) {
+      config.failsafeSetpoint = doc["failsafeSetpoint"].as<float>();
+    }
+
     // Enable MQTT if we have a server configured
     config.mqttEnabled = !config.mqttServer.isEmpty();
     
@@ -121,7 +145,7 @@ void setupRoutes() {
 
 
 void handleStatusGet() {
-  StaticJsonDocument<512> doc;
+  StaticJsonDocument<1024> doc;
   
   // Device information
   doc["deviceName"] = "WirelessThermo-01"; // TODO: Make configurable
@@ -145,9 +169,16 @@ void handleStatusGet() {
   }
   doc["uptime"] = uptimeStr;
   
-  // Sensor readings (placeholder values for now)
-  doc["temperature"] = 23.5;  // TODO: Read from actual sensor
-  doc["humidity"] = 45.0;     // TODO: Read from actual sensor
+  // Room readings from the controller (BLE)
+  ThermostatData room = getBLEData();
+  doc["bleConnected"] = isBLEConnected();
+  if (room.valid) {
+    doc["temperature"] = room.currentTemp;
+    doc["humidity"] = room.currentHumidity;
+  } else {
+    doc["temperature"] = nullptr;
+    doc["humidity"] = nullptr;
+  }
   doc["lastReading"] = millis(); // Current timestamp
   
   // WiFi information
@@ -159,12 +190,35 @@ void handleStatusGet() {
   doc["mqttConnected"] = isConnected();
   doc["mqttEnabled"] = getCurrentConfig().mqttEnabled;
   
-  // Boiler information (placeholder values)
-  doc["boilerActualTemp"] = 62.5; // TODO: Read from actual sensor
-  doc["boilerTargetTemp"] = 65.0; // TODO: Read from settings
+  // Boiler (OpenTherm)
+  BoilerState b = getBoilerState();
+  JsonObject boiler = doc.createNestedObject("boiler");
+  auto setF = [](JsonObject o, const char* k, float v) {
+    if (isnan(v)) o[k] = nullptr; else o[k] = roundf(v * 10.0f) / 10.0f;
+  };
+  boiler["otOnline"] = b.otOnline;
+  boiler["chRequested"] = b.chRequested;
+  boiler["dhwRequested"] = b.dhwRequested;
+  setF(boiler, "setpointRequested", b.setpointRequested);
+  boiler["chEnabled"] = b.chEnabled;
+  boiler["dhwEnabled"] = b.dhwEnabled;
+  setF(boiler, "controlSetpoint", b.controlSetpoint);
+  boiler["failsafe"] = b.failsafeActive;
+  boiler["secondsSinceCommand"] = b.secondsSinceCommand;
+  setF(boiler, "flowTemp", b.flowTemp);
+  setF(boiler, "returnTemp", b.returnTemp);
+  setF(boiler, "dhwTemp", b.dhwTemp);
+  setF(boiler, "modulation", b.modulation);
+  boiler["flame"] = b.flame;
+  boiler["chActive"] = b.chActive;
+  boiler["dhwActive"] = b.dhwActive;
+  boiler["fault"] = b.fault;
+  if (b.oemFaultCode >= 0) boiler["oemFaultCode"] = b.oemFaultCode; else boiler["oemFaultCode"] = nullptr;
+  boiler["frames"] = b.frames;
+  boiler["errors"] = b.errors;
   
   // Firmware version
-  doc["firmwareVersion"] = "1.0.0";
+  doc["firmwareVersion"] = FIRMWARE_VERSION;
   
   String response;
   serializeJson(doc, response);

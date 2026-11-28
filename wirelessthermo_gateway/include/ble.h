@@ -22,6 +22,9 @@ struct ThermostatData {
 // Initialize BLE Client (Central) - starts scanning for the thermostat
 void initBLE();
 
+// true once initBLE() has run (BLE stays off in WiFi setup mode)
+bool isBLEInitialized();
+
 // Run BLE housekeeping (reconnection logic) - call from loop()
 void handleBLELoop();
 

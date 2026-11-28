@@ -15,6 +15,7 @@ static BLERemoteCharacteristic* pRemoteCharacteristic = NULL;
 static bool doConnect = false;
 static bool connected = false;
 static bool scanning = false;
+static bool initialized = false;
 
 // Latest received thermostat data
 static ThermostatData latestData = {0, 0, 0, 0, false, false};
@@ -58,8 +59,6 @@ static void notifyCallback(
 // Scan callback - finds the thermostat BLE server
 class AdvertisedDeviceCallbacks : public BLEAdvertisedDeviceCallbacks {
     void onResult(BLEAdvertisedDevice advertisedDevice) {
-        LOG_DEBUG_F("BLE device found: %s", advertisedDevice.toString().c_str());
-
         // Check if the device advertises our thermostat service
         if (advertisedDevice.haveServiceUUID() &&
             advertisedDevice.isAdvertisingService(BLEUUID(BLE_SERVICE_UUID))) {
@@ -143,6 +142,11 @@ static bool connectToServer() {
     return true;
 }
 
+static void scanComplete(BLEScanResults results) {
+    scanning = false;
+    BLEDevice::getScan()->clearResults();  // free memory
+}
+
 // Start a BLE scan
 static void startScan() {
     if (scanning) return;
@@ -153,14 +157,17 @@ static void startScan() {
     pBLEScan->setInterval(1349);
     pBLEScan->setWindow(449);
     pBLEScan->setActiveScan(true);
-    pBLEScan->start(5, false);  // Scan for 5 seconds, non-blocking
     scanning = true;
+    // Background scan: the callback form returns immediately (the plain
+    // start(5) blocks the main loop - web server, OpenTherm - for 5 s)
+    pBLEScan->start(5, scanComplete, false);
 }
 
 void initBLE() {
     LOG_INFO("Initializing BLE Client...");
 
     BLEDevice::init(BLE_DEVICE_NAME);
+    initialized = true;
 
     // Start initial scan
     startScan();
@@ -168,7 +175,13 @@ void initBLE() {
     LOG_INFO("BLE Client initialized");
 }
 
+bool isBLEInitialized() {
+    return initialized;
+}
+
 void handleBLELoop() {
+    if (!initialized) return;
+
     // If we found the server, try to connect
     if (doConnect) {
         if (connectToServer()) {

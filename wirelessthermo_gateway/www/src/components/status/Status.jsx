@@ -75,33 +75,79 @@ function Status() {
             </div>
           </div>
           
-          <div className="boiler-status">
-            <h3>Boiler Temperature</h3>
-            <div className="temperature-display">
-              <div className="temp-block">
-                <div className="temp-label">Current</div>
-                <div className="temp-value">{status.boilerActualTemp}°C</div>
+          {status.boiler && (() => {
+            const b = status.boiler;
+            const fmt = (v, unit = '°C') => (v === null || v === undefined ? '—' : `${v}${unit}`);
+            const target = b.controlSetpoint || 0;
+            const fill = b.flowTemp && target ? Math.min(100, (b.flowTemp / target) * 100) : 0;
+            return (
+              <div className="boiler-status">
+                <h3>Boiler (OpenTherm)</h3>
+                <div className="connection-status">
+                  <div className={`status-indicator ${b.otOnline ? 'connected' : 'disconnected'}`}>
+                    <div className="indicator-label">OpenTherm</div>
+                    <div className="indicator-value">{b.otOnline ? 'Connected' : 'No response'}</div>
+                  </div>
+                  <div className={`status-indicator ${b.chEnabled ? 'enabled' : 'disabled'}`}>
+                    <div className="indicator-label">Heating</div>
+                    <div className="indicator-value">{b.chEnabled ? (b.flame ? 'On, flame' : 'On') : 'Off'}</div>
+                  </div>
+                  <div className={`status-indicator ${b.fault || b.failsafe ? 'disconnected' : 'connected'}`}>
+                    <div className="indicator-label">Mode</div>
+                    <div className="indicator-value">
+                      {b.fault ? `Fault${b.oemFaultCode !== null ? ' ' + b.oemFaultCode : ''}` : b.failsafe ? 'Fail-safe' : 'Home Assistant'}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="temperature-display">
+                  <div className="temp-block">
+                    <div className="temp-label">Flow</div>
+                    <div className="temp-value">{fmt(b.flowTemp)}</div>
+                  </div>
+                  <div className="temp-arrow">→</div>
+                  <div className="temp-block">
+                    <div className="temp-label">Setpoint</div>
+                    <div className="temp-value">{b.chEnabled ? fmt(b.controlSetpoint) : 'off'}</div>
+                  </div>
+                </div>
+
+                <div className="temperature-gauge">
+                  <div
+                    className="temperature-fill"
+                    style={{
+                      width: `${fill}%`,
+                      backgroundColor: fill >= 100 ? 'var(--success-color)' : 'var(--warning-color)'
+                    }}
+                  ></div>
+                </div>
+
+                <div className="status-grid">
+                  <div className="status-item">
+                    <div className="status-label">Return</div>
+                    <div className="status-value">{fmt(b.returnTemp)}</div>
+                  </div>
+                  <div className="status-item">
+                    <div className="status-label">Modulation</div>
+                    <div className="status-value">{fmt(b.modulation, '%')}</div>
+                  </div>
+                  <div className="status-item">
+                    <div className="status-label">Hot water</div>
+                    <div className="status-value">
+                      {b.dhwEnabled ? 'Enabled' : 'Disabled'}{b.dhwActive ? ', heating' : ''} ({fmt(b.dhwTemp)})
+                    </div>
+                  </div>
+                  <div className="status-item">
+                    <div className="status-label">Last HA command</div>
+                    <div className="status-value">
+                      {b.secondsSinceCommand ? `${Math.round(b.secondsSinceCommand / 60)} min ago` : 'none since boot'}
+                    </div>
+                  </div>
+                </div>
               </div>
-              
-              <div className="temp-arrow">→</div>
-              
-              <div className="temp-block">
-                <div className="temp-label">Target</div>
-                <div className="temp-value">{status.boilerTargetTemp}°C</div>
-              </div>
-            </div>
-            
-            <div className="temperature-gauge">
-              <div 
-                className="temperature-fill" 
-                style={{ 
-                  width: `${Math.min(100, (status.boilerActualTemp / status.boilerTargetTemp) * 100)}%`,
-                  backgroundColor: status.boilerActualTemp >= status.boilerTargetTemp ? 'var(--success-color)' : 'var(--warning-color)'
-                }}
-              ></div>
-            </div>
-          </div>
-          
+            );
+          })()}
+
           <div className="status-grid">
             <div className="status-item">
               <div className="status-label">Device Name</div>
@@ -115,12 +161,12 @@ function Status() {
             
             <div className="status-item">
               <div className="status-label">Room Temperature</div>
-              <div className="status-value highlight">{status.temperature}°C</div>
+              <div className="status-value highlight">{status.temperature ?? '—'}°C</div>
             </div>
             
             <div className="status-item">
               <div className="status-label">Humidity</div>
-              <div className="status-value highlight">{status.humidity}%</div>
+              <div className="status-value highlight">{status.humidity ?? '—'}%</div>
             </div>
             
             <div className="status-item">

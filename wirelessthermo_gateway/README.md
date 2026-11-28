@@ -2,28 +2,44 @@
 
 IoT gateway running on an ESP32-C3 (Lolin C3 Mini) that bridges the wireless thermostat system to your network. Provides WiFi connectivity, an MQTT client for home automation integration, an embedded web interface for configuration and monitoring, and a small OLED status display.
 
+It is also an **OpenTherm master**: through an OpenTherm adapter it controls the gas boiler (De Dietrich MCR3 Plus, `On/off OT` terminals) on behalf of Home Assistant, which finds it via MQTT Discovery.
+
 ## Hardware
 
 | Component | Details |
 |-----------|---------|
 | MCU | ESP32-C3 (Lolin C3 Mini) |
-| Display | SSD1306 OLED, 128×64 pixels (I2C) |
+| Display | SSD1306 OLED, 128×64 pixels (I2C), optional |
 | Flash Storage | SPIFFS for persistent configuration |
+| OpenTherm adapter | Ihor Melnyk / DIYLESS style master adapter (opto-isolated) |
 
 ### Pin Map
 
 | Function | GPIO |
 |----------|------|
 | I2C SDA (OLED) | 6 |
-| I2C SCL (OLED) | 8 |
+| I2C SCL (OLED) | 5 |
+| OpenTherm IN (adapter → ESP, from boiler) | 8 = hat pin D2 (configurable, `otInPin`) |
+| OpenTherm OUT (ESP → adapter, to boiler) | 10 = hat pin D1 (configurable, `otOutPin`) |
+
+The OpenTherm adapter is an Ihor Melnyk / DIYLESS master shield in D1-mini format, stacked as a hat on the C3 Mini. On the C3 Mini the D1-mini header positions are D1 = GPIO 10, D2 = GPIO 8, D3 = GPIO 7 (onboard RGB LED), D4 = GPIO 6. The shield uses D2 for IN and D1 for OUT, so the OLED is wired to SDA 6 / SCL 5. Don't put anything else on GPIO 8 or 10.
+
+**Don't stack the hat directly on the C3 Mini.** The board's antenna is weak, and with the hat on top of it the gateway's WiFi was not visible at all; without the hat it was seen at 70–85 % from about a metre away. Mount the hat beside the C3, or lift it well clear of the antenna end, and wire IN (GPIO 8), OUT (GPIO 10), power and GND. The firmware keeps the WiFi TX power at 5 dBm: with the hat stacked on, 8.5 dBm (the usual fix for this board) could not join the home WiFi, while 5 dBm could.
+
+### Boiler wiring
+
+- The adapter's boiler side goes to the boiler's 2-wire **`On/off OT`** terminals (polarity-independent). It **replaces** the existing on/off room thermostat receiver there: only one device may be on those terminals, a contact in parallel shorts the OpenTherm bus.
+- Per the boiler manual: wiring by a qualified installer with the power off; keep low-voltage cables at least 10 cm from 230 V cables.
+- The controller's relay (`wirelessthermo_controller`) is no longer needed for the boiler. It stays optional.
 
 ## Architecture
 
 ```
 ┌───────────────────────────────────────────────────────┐
 │                     main.cpp                           │
-│  setup(): display → config → WiFi → MQTT → webserver  │
-│  loop():  handleClient() + handleMQTTLoop()            │
+│  setup(): display → config → boiler → BLE → WiFi →     │
+│           MQTT → webserver                             │
+│  loop():  boiler, web, MQTT, BLE, HA, display          │
 └──────┬──────────┬──────────┬──────────┬───────────────┘
        │          │          │          │
 ┌──────▼──┐ ┌────▼────┐ ┌───▼───┐ ┌───▼────┐
@@ -45,22 +61,100 @@ IoT gateway running on an ESP32-C3 (Lolin C3 Mini) that bridges the wireless the
 | MQTT | mqtt.cpp/h | Pub/sub client with auto-reconnect; subscribes to command topic |
 | Web Server | webserver.cpp/h | HTTP server on port 80; serves React SPA and REST API |
 | Config | config.cpp/h | SPIFFS-backed JSON configuration (WiFi creds, MQTT settings) |
-| Display | display.cpp/h | OLED status showing WiFi/AP state, MQTT status, IP address |
+| Display | display.cpp/h | OLED status showing WiFi/AP state, MQTT status, IP address, boiler |
+| Boiler | boiler.cpp/h | OpenTherm master (ihormelnyk/OpenTherm), fail-safe |
+| Home Assistant | ha.cpp/h | MQTT Discovery, boiler state publishing, command handling |
+| BLE | ble.cpp/h | BLE client to the wirelessthermo controller (room temp/humidity) |
 
 ## WiFi Behavior
 
-1. Attempts to connect to the configured SSID (10 s timeout)
-2. On success: operates in STA mode, displays IP
-3. On failure: creates AP named `wirelessthermo` (password: `wirelessthermo`) for initial setup
+1. No SSID saved: starts the setup access point `wirelessthermo` (password `wirelessthermo`) right away, at http://192.168.4.1
+2. SSID saved: tries to connect (10 s). On success it runs in STA mode.
+3. On failure: starts the setup access point, and keeps retrying the saved network every 60 s while no one is connected to the access point. Once the network is back (for example after the router has finished booting after a power cut), it leaves setup mode on its own.
+4. BLE (link to the controller) stays off in setup mode, because the C3 has a single radio. It starts once the gateway is on the home WiFi.
+
+## Boiler control (OpenTherm)
+
+Home Assistant decides **whether** to heat and **what flow-water setpoint** to use (e.g. from the radiator valves' `pi_heating_demand`). The gateway only executes it:
+
+- Every 1 s: status frame (ID 0) with the CH enable and DHW enable flags, then the control setpoint (ID 1, `TSet`), then two read frames in rotation:
+  flow temp (ID 25), modulation (ID 17), return temp (ID 28), fault flags + OEM fault code (ID 5), DHW temp (ID 26), max CH setpoint (ID 57), OEM diagnostic code (ID 115).
+- IDs the boiler answers with `UNKNOWN_DATA_ID` three times are no longer polled (the sensor stays `unknown`).
+- While CH is disabled, `TSet` is sent as 10 °C.
+- The flow setpoint is clamped to 20 °C … `chMaxSetpoint` (default 75 °C). If the boiler reports a lower max CH setpoint, that one is used.
+- "OpenTherm connected" means a valid frame within the last 10 s.
+
+### Fail-safe
+
+If no command or heartbeat arrives from Home Assistant for `failsafeTimeoutMin` minutes (default **15**), the gateway ignores the last HA values and runs on **`failsafeSetpoint`** (default **40 °C**, CH on). Set `failsafeSetpoint` to `0` to turn CH off instead. DHW keeps its last setting. The same fail-safe is active right after boot until the first command arrives (normally within seconds, because the HA command topics are retained).
+
+Any message on a command topic counts as a heartbeat. **The HA automation must re-send its setpoint (or publish to `<prefix>/boiler/heartbeat`) at least every few minutes**, e.g. on a 1-minute time pattern. If the HA side stops, the boiler falls back to the low fixed setpoint and never stays at a high one.
+
+Note: after a gateway reboot while HA is down, the retained command values apply for one timeout period before the fail-safe takes over.
 
 ## MQTT
 
-- Subscribes to `<prefix>/command` for incoming commands
 - Publishes to `<prefix>/<topic>` for sensor data and status
 - Auto-reconnects every 5 seconds when disconnected
 - Client ID generated from ESP32 chip MAC address
+- Buffer size 1536 bytes (for discovery payloads)
 
 Default topic prefix: `wirelessthermo`
+
+### Topics
+
+| Topic | Dir | Payload |
+|-------|-----|---------|
+| `<prefix>/status` | out, retained | `online` / `offline` (last will) |
+| `<prefix>/boiler/ot` | out, retained | `online` / `offline`: OpenTherm link |
+| `<prefix>/boiler/state` | out | JSON, every 10 s and on change (see below) |
+| `<prefix>/boiler/ch/set` | in | `ON` / `OFF` (also `1`/`0`, `true`/`false`) |
+| `<prefix>/boiler/dhw/set` | in | `ON` / `OFF` |
+| `<prefix>/boiler/setpoint/set` | in | flow setpoint in °C, e.g. `52.5` |
+| `<prefix>/boiler/heartbeat` | in | anything: keeps the fail-safe away |
+| `<prefix>/command` | in | JSON, any subset of `{"ch":true,"dhw":true,"setpoint":52.5,"heartbeat":1}` |
+| `homeassistant/status` | in | HA birth message: `online` re-publishes discovery |
+| `<prefix>/temperature`, `humidity`, `target`, `mode`, `relay` | out | controller data over BLE, every 5 s (unchanged) |
+
+`<prefix>/boiler/state` example:
+
+```json
+{"ot_online":true,"ch_requested":true,"dhw_requested":true,"setpoint_requested":52.5,
+ "ch_enabled":true,"dhw_enabled":true,"control_setpoint":52.5,"failsafe":false,
+ "seconds_since_command":34,"flow_temp":48.2,"return_temp":39.5,"dhw_temp":51.0,
+ "modulation":37.0,"max_ch_setpoint":80.0,"ch_active":true,"dhw_active":false,
+ "flame":true,"fault":false,"fault_flags":0,"oem_fault_code":0,"oem_diagnostic_code":null}
+```
+
+`*_requested` is what HA asked for. `ch_enabled` / `control_setpoint` is what is actually sent to the boiler, after the fail-safe and clamping. Unknown values are `null`.
+
+## Home Assistant entities
+
+Discovery configs are retained under `homeassistant/<component>/wt_<mac>/<key>/config`. Unique IDs are `wt_<mac>_<key>` (`<mac>` = WiFi MAC, lowercase, no colons). Every entity belongs to one device named **Boiler**. Entities marked "OT" also need the OpenTherm link (`<prefix>/boiler/ot`), so they go `unavailable` when the boiler doesn't answer. All entities need the gateway to be online.
+
+| Entity ID | Name | Notes |
+|-----------|------|-------|
+| `switch.boiler_central_heating` | Central heating | CH enable (command retained) |
+| `switch.boiler_hot_water` | Hot water | DHW enable (command retained) |
+| `number.boiler_flow_setpoint` | Flow setpoint | 20–`chMaxSetpoint` °C, step 0.5 (command retained) |
+| `sensor.boiler_control_setpoint` | Control setpoint | setpoint actually sent (10 when CH off) |
+| `sensor.boiler_flow_temperature` | Flow temperature | OT, °C |
+| `sensor.boiler_return_temperature` | Return temperature | OT, °C |
+| `sensor.boiler_hot_water_temperature` | Hot water temperature | OT, °C (unknown if not supported) |
+| `sensor.boiler_modulation` | Modulation | OT, % |
+| `binary_sensor.boiler_flame` | Flame | OT |
+| `binary_sensor.boiler_ch_active` | Central heating active | OT |
+| `binary_sensor.boiler_dhw_active` | Hot water active | OT |
+| `binary_sensor.boiler_fault` | Fault | OT, device class problem |
+| `binary_sensor.boiler_failsafe` | Fail-safe active | problem: HA has gone silent |
+| `binary_sensor.boiler_opentherm` | OpenTherm connected | diagnostic |
+| `sensor.boiler_max_ch_setpoint` | Max CH setpoint | OT, diagnostic |
+| `sensor.boiler_fault_flags` | Fault flags | OT, diagnostic (ID 5 high byte) |
+| `sensor.boiler_oem_fault_code` | OEM fault code | OT, diagnostic (ID 5 low byte) |
+| `sensor.boiler_oem_diagnostic_code` | OEM diagnostic code | OT, diagnostic (ID 115) |
+| `sensor.boiler_last_command_age` | Last command age | diagnostic, seconds since the last HA command |
+
+Entity IDs come from `default_entity_id` and only apply when HA first creates an entity. If an ID is already taken, HA adds a suffix.
 
 ## Web Interface
 
@@ -70,8 +164,8 @@ A React single-page application embedded directly in firmware flash. Built with 
 
 | Route | Description |
 |-------|-------------|
-| `/` or `/status` | Device status — uptime, sensor readings, WiFi strength, MQTT state |
-| `/settings` | Configuration form — WiFi credentials, MQTT broker settings |
+| `/` or `/status` | Device status: boiler (OpenTherm link, CH, flow/setpoint, return, modulation, DHW, fail-safe), room readings, WiFi, MQTT |
+| `/settings` | Configuration form: WiFi credentials, MQTT broker, OpenTherm pins, max setpoint, fail-safe |
 
 ### REST API
 
@@ -79,7 +173,18 @@ A React single-page application embedded directly in firmware flash. Built with 
 |----------|--------|-------------|
 | `/api/config` | GET | Retrieve current configuration |
 | `/api/config` | POST | Save new configuration (triggers device restart) |
-| `/api/status` | GET | Device status, sensor readings, connectivity info |
+| `/api/status` | GET | Device status, room readings, connectivity info, `boiler` object |
+
+### Configuration keys (`/config.json` on SPIFFS)
+
+| Key | Default | Meaning |
+|-----|---------|---------|
+| `wifiSsid`, `wifiPassword` | | WiFi credentials |
+| `mqttServer`, `mqttPort`, `mqttUsername`, `mqttPassword`, `mqttTopicPrefix`, `mqttEnabled` | `1883`, `wirelessthermo` | MQTT broker |
+| `otInPin` / `otOutPin` | `8` / `10` | OpenTherm adapter GPIOs (hat D2 / D1) |
+| `chMaxSetpoint` | `75` | Max flow setpoint, °C |
+| `failsafeTimeoutMin` | `15` | Minutes without an HA command before the fail-safe (1–1440) |
+| `failsafeSetpoint` | `40` | Fail-safe flow setpoint, °C; `0` = CH off |
 
 ### Developing the Web UI
 
@@ -100,10 +205,15 @@ The dev environment includes a mock Express server that simulates the device API
 
 ## OLED Display
 
-Shows at-a-glance device status:
-- WiFi icon (connected) or "AP" text (access point mode)
+The display is optional. At boot the firmware probes I2C address `0x3C` on SDA 6 / SCL 5. If nothing answers, it logs a warning and runs without a display, and the web server, MQTT and OpenTherm all work as normal. If you connect the OLED later, reboot so it is detected.
+
+Shows at-a-glance device status (refreshed every 2 s):
+- "BLE" when the controller is connected, WiFi icon (connected) or "AP" text (access point mode)
 - "MQTT" indicator when broker is connected
 - Current IP address
+- Boiler: `OT ok`/`OT --`, `CH on/off`, `FS` (fail-safe) or `FAULT`
+- `Set <control setpoint> Flow <flow temp>`
+- `Ret <return temp> Mod <modulation>%`, plus a flame marker
 
 ## Build
 
@@ -120,7 +230,7 @@ pio run -e lolin_c3_mini
 pio run -e lolin_c3_mini -t upload
 
 # Monitor serial output
-pio device monitor -b 115200
+pio device monitor -b 115200   # log comes over the C3's native USB (/dev/ttyACM0)
 ```
 
 ## Dependencies
@@ -130,6 +240,7 @@ pio device monitor -b 115200
 | ArduinoJson | ^6.21.3 | JSON serialization for config and API |
 | Adafruit SSD1306 | ^2.5.13 | OLED display driver |
 | PubSubClient | ^2.8 | MQTT client |
+| OpenTherm Library (ihormelnyk) | ^1.1.5 | OpenTherm master protocol |
 
 ### Web UI (www/)
 
@@ -144,16 +255,22 @@ pio device monitor -b 115200
 ```
 wirelessthermo_gateway/
 ├── include/
+│   ├── ble.h         # BLE client to the controller
+│   ├── boiler.h      # OpenTherm boiler state and commands
 │   ├── config.h      # Configuration struct and SPIFFS interface
 │   ├── display.h     # OLED display state and functions
+│   ├── ha.h          # Home Assistant MQTT discovery/topics
 │   ├── log.h         # Logging macros
 │   ├── mqtt.h        # MQTT config struct and functions
 │   ├── webserver.h   # HTTP route setup and handlers
 │   └── wifi.h        # WiFi connection management
 ├── src/
 │   ├── main.cpp      # Entry point — init sequence and main loop
+│   ├── ble.cpp       # BLE client (controller data)
+│   ├── boiler.cpp    # OpenTherm master loop + fail-safe
 │   ├── config.cpp    # SPIFFS config load/save (JSON)
 │   ├── display.cpp   # SSD1306 OLED rendering
+│   ├── ha.cpp        # HA discovery, boiler state, MQTT commands
 │   ├── mqtt.cpp      # MQTT connect/publish/subscribe logic
 │   ├── webserver.cpp # HTTP routes and REST API handlers
 │   └── wifi.cpp      # WiFi STA connection + AP fallback
