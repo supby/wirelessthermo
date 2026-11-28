@@ -1,0 +1,22 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "gateway-mock-api",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "wirelessthermo_gateway/www/mock-server.js"
+      ],
+      "port": 3000
+    },
+    {
+      "name": "gateway-web-ui",
+      "runtimeExecutable": "bash",
+      "runtimeArgs": [
+        "-c",
+        "cd wirelessthermo_gateway/www && exec npx webpack serve --mode development --no-open --history-api-fallback"
+      ],
+      "port": 8080
+    }
+  ]
+}

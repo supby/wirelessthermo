@@ -112,6 +112,7 @@ app.post('/api/config', (req, res) => {
       status: 'success', 
       message: 'Configuration saved. Device will restart.' 
     });
+    simulateRestart();
   } catch (error) {
     // Log error and return error response
     console.error('Error saving config:', error);
@@ -155,11 +156,3 @@ function simulateRestart() {
     isRestarting = false;
   }, 10000);
 }
-
-// Hook the restart simulation into the config save endpoint
-const originalPost = app.routes.post.find(r => r.path === '/api/config');
-const originalHandler = originalPost.handlers[0];
-originalPost.handlers[0] = (req, res) => {
-  originalHandler(req, res);
-  simulateRestart();
-};
