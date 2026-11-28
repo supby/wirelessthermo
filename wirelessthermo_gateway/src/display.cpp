@@ -53,11 +53,60 @@ void setIPAddress(String ipAddress) {
     display.setTextSize(TEXT_SIZE);
     display.setTextColor(SSD1306_WHITE);
 
-    display.setCursor(0, 20);
+    display.setCursor(0, 16);
     display.printf("IP: %s\n", ipAddress.c_str());
 }
 
+static void printTemp(float v) {
+    if (isnan(v)) display.print(F("--.-"));
+    else display.printf("%4.1f", v);
+}
+
+// Three lines of boiler status:
+//   OT ok  CH on   FS
+//   Set 45.0 Flow 43.2
+//   Ret 38.1 Mod 34% *
+void setBoilerState(const DisplayState& s) {
+    if (!s.boilerShown) {
+        return;
+    }
+    display.setTextSize(TEXT_SIZE);
+    display.setTextColor(SSD1306_WHITE);
+
+    display.setCursor(0, 30);
+    display.print(s.otOnline ? F("OT ok") : F("OT --"));
+    display.setCursor(36, 30);
+    display.print(s.chEnabled ? F("CH on") : F("CH off"));
+    if (s.fault) {
+        display.setCursor(80, 30);
+        display.print(F("FAULT"));
+    } else if (s.failsafe) {
+        display.setCursor(80, 30);
+        display.print(F("FS"));
+    }
+
+    display.setCursor(0, 42);
+    display.print(F("Set "));
+    printTemp(s.controlSetpoint);
+    display.print(F(" Flow "));
+    printTemp(s.flowTemp);
+
+    display.setCursor(0, 54);
+    display.print(F("Ret "));
+    printTemp(s.returnTemp);
+    display.print(F(" Mod "));
+    if (isnan(s.modulation)) display.print(F("--"));
+    else display.printf("%d%%", (int)roundf(s.modulation));
+    if (s.flame) {
+        // small flame marker in the bottom right corner
+        display.fillTriangle(120, 63, 127, 63, 124, 55, SSD1306_WHITE);
+    }
+}
+
 void setInitState(bool init) {
+    if (!init) {
+        return;
+    }
     display.setTextSize(TEXT_SIZE);
     display.setTextColor(SSD1306_WHITE);
 
@@ -88,6 +137,8 @@ void updateDisplayState(DisplayState newState) {
     setBLEConnected(currentDisplayState.bleConnected);
     
     setIPAddress(currentDisplayState.ipAddress);
+
+    setBoilerState(currentDisplayState);
     
     display.display();
 

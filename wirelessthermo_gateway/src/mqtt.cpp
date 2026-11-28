@@ -1,7 +1,7 @@
 #include "mqtt.h"
 #include "log.h"
 #include "config.h"
-#include "display.h"
+#include "ha.h"
 #include <WiFiClient.h>
 
 // Global variables
@@ -11,23 +11,30 @@ MQTTConfig mqttConfig;
 
 // Reconnection parameters
 const int MQTT_RECONNECT_DELAY = 5000;  // 5 seconds between reconnection attempts
+const uint16_t MQTT_BUFFER_SIZE = 1536; // HA discovery payloads are ~700 bytes
 unsigned long lastReconnectAttempt = 0;
 
 // Callback for incoming messages
 void mqttCallback(char* topic, byte* payload, unsigned int length) {
-    LOG_INFO_F("Message arrived on topic: %s", topic);
-    
-    // Convert payload to string for logging
+    // Convert payload to a null-terminated string
     char message[length + 1];
     memcpy(message, payload, length);
     message[length] = '\0';
-    LOG_INFO_F("Payload: %s", message);
-    
-    // Here you would add specific handling for different topics
-    // For example:
-    // if (strcmp(topic, "wirelessthermo/command") == 0) {
-    //     // Handle command
-    // }
+    LOG_INFO_F("MQTT message on %s: %s", topic, message);
+
+    if (!handleHAMessage(topic, message)) {
+        LOG_DEBUG_F("Unhandled MQTT topic: %s", topic);
+    }
+}
+
+String mqttTopic(const char* suffix) {
+    return mqttConfig.topicPrefix + "/" + suffix;
+}
+
+bool subscribeTopic(const char* fullTopic) {
+    bool ok = mqttClient.subscribe(fullTopic);
+    LOG_INFO_F("Subscribe %s: %s", fullTopic, ok ? "ok" : "FAILED");
+    return ok;
 }
 
 MQTTConfig getMQTTConfig() {
@@ -37,36 +44,20 @@ MQTTConfig getMQTTConfig() {
 bool connectMQTT() {
     LOG_INFO_F("Connecting to MQTT server: %s:%d", mqttConfig.server.c_str(), mqttConfig.port);
     
-    // Connect with credentials if provided
-    bool connected = false;
-    if (mqttConfig.username.length() > 0) {
-        connected = mqttClient.connect(
-            mqttConfig.clientId.c_str(), 
-            mqttConfig.username.c_str(), 
-            mqttConfig.password.c_str()
-        );
-    } else {
-        connected = mqttClient.connect(mqttConfig.clientId.c_str());
-    }
-    
+    // Last will: HA marks every entity unavailable if the gateway drops off
+    String willTopic = mqttTopic("status");
+    const char* user = mqttConfig.username.length() > 0 ? mqttConfig.username.c_str() : nullptr;
+    const char* pass = mqttConfig.username.length() > 0 ? mqttConfig.password.c_str() : nullptr;
+    bool connected = mqttClient.connect(mqttConfig.clientId.c_str(), user, pass,
+                                        willTopic.c_str(), 1, true, "offline");
+
     if (connected) {
         LOG_INFO("Connected to MQTT broker");
-        
-        // Subscribe to topics
-        String commandTopic = mqttConfig.topicPrefix + "/command";
-        mqttClient.subscribe(commandTopic.c_str());
-        LOG_INFO_F("Subscribed to: %s", commandTopic.c_str());
-        
-        // Update display state
-        DisplayState displayState = {
-            .wifiConnected = true,
-            .apMode = false,
-            .mqttConnected = true,
-            .bleConnected = false,
-            .ipAddress = WiFi.localIP().toString()
-        };
-        updateDisplayState(displayState);
-        
+
+        mqttClient.publish(willTopic.c_str(), "online", true);
+        subscribeHATopics();
+        publishDiscovery();
+
         return true;
     } else {
         LOG_WARNING_F("Failed to connect to MQTT broker, rc=%d", mqttClient.state());
@@ -76,31 +67,26 @@ bool connectMQTT() {
 
 void disconnectMQTT() {
     if (mqttClient.connected()) {
+        mqttClient.publish(mqttTopic("status").c_str(), "offline", true);
         mqttClient.disconnect();
         LOG_INFO("Disconnected from MQTT broker");
-        
-        // Update display state
-        DisplayState displayState = {
-            .wifiConnected = WiFi.status() == WL_CONNECTED,
-            .apMode = WiFi.getMode() == WIFI_AP,
-            .mqttConnected = false,
-            .bleConnected = false,
-            .ipAddress = WiFi.localIP().toString()
-        };
-        updateDisplayState(displayState);
     }
 }
 
-bool publishMessage(const char* topic, const char* payload) {
+bool publishRaw(const char* fullTopic, const char* payload, bool retain) {
+    if (!mqttClient.connected()) {
+        return false;
+    }
+    LOG_DEBUG_F("Publishing to %s: %s", fullTopic, payload);
+    return mqttClient.publish(fullTopic, payload, retain);
+}
+
+bool publishMessage(const char* topic, const char* payload, bool retain) {
     if (!mqttClient.connected()) {
         LOG_WARNING("Cannot publish: Not connected to MQTT broker");
         return false;
     }
-    
-    String fullTopic = mqttConfig.topicPrefix + "/" + topic;
-    LOG_INFO_F("Publishing to %s: %s", fullTopic.c_str(), payload);
-    
-    return mqttClient.publish(fullTopic.c_str(), payload);
+    return publishRaw(mqttTopic(topic).c_str(), payload, retain);
 }
 
 bool isConnected() {
@@ -163,6 +149,7 @@ void initMQTT() {
     // Set up client
     mqttClient.setServer(mqttConfig.server.c_str(), mqttConfig.port);
     mqttClient.setCallback(mqttCallback);
+    mqttClient.setBufferSize(MQTT_BUFFER_SIZE);
     
     // Try to connect if enabled and WiFi is connected
     if (mqttConfig.enabled && WiFi.status() == WL_CONNECTED) {

@@ -1,3 +1,5 @@
+#ifndef DISPLAY_H
+#define DISPLAY_H
 
 #include <Wire.h>
 #include <Adafruit_GFX.h>
@@ -20,6 +22,18 @@ struct DisplayState {
     bool mqttConnected;
     bool bleConnected;
     String ipAddress;
+
+    // Boiler (OpenTherm) - shown when boilerShown is true
+    bool boilerShown;
+    bool otOnline;
+    bool chEnabled;
+    bool flame;
+    bool fault;
+    bool failsafe;
+    float controlSetpoint;
+    float flowTemp;
+    float returnTemp;
+    float modulation;
 };
 
 
@@ -28,3 +42,5 @@ void updateDisplayState(DisplayState newState);
 void setWiFiState(bool connected, bool apMode);
 void setMQTTConnected(bool connected);
 void setBLEConnected(bool connected);
+
+#endif

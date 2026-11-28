@@ -2,6 +2,7 @@
 #include "log.h"
 #include "config.h"
 #include "display.h"
+#include "boiler.h"
 
 // Configuration constants
 const char* AP_SSID = "wirelessthermo";       // Access point name when in AP mode
@@ -11,7 +12,7 @@ const int CONNECTION_TIMEOUT = 10000;   // WiFi connection timeout in millisecon
 bool connectToWiFi() {
     Config config = getCurrentConfig();
     
-    LOG_INFO_F("Connecting to WiFi: %s", config.wifiSsid);
+    LOG_INFO_F("Connecting to WiFi: %s", config.wifiSsid.c_str());
     
     WiFi.mode(WIFI_STA);
     WiFi.setTxPower(WIFI_POWER_8_5dBm);
@@ -20,12 +21,17 @@ bool connectToWiFi() {
     // Try to connect with timeout
     unsigned long startTime = millis();
     while (WiFi.status() != WL_CONNECTED && millis() - startTime < CONNECTION_TIMEOUT) {
-      delay(500);
+      // Keep OpenTherm traffic going while we wait
+      unsigned long waitStart = millis();
+      while (millis() - waitStart < 500) {
+        handleBoilerLoop();
+        delay(5);
+      }
       LOG_PRINT(".");
     }
     
     if (WiFi.status() == WL_CONNECTED) {
-      LOG_INFO_F("Connected! IP address: %s", WiFi.localIP());
+      LOG_INFO_F("Connected! IP address: %s", WiFi.localIP().toString().c_str());
       return true;
     } else {
       LOG_WARNING("Connection failed");
@@ -40,7 +46,7 @@ void setupAccessPoint() {
     WiFi.softAP(AP_SSID, AP_PASSWORD);
     
     LOG_INFO_F("Access Point started with SSID: %s", AP_SSID);
-    LOG_INFO_F("IP address: %s", WiFi.softAPIP());
+    LOG_INFO_F("IP address: %s", WiFi.softAPIP().toString().c_str());
 }
 
 void initWiFi() {

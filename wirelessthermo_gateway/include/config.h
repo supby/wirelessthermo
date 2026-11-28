@@ -1,3 +1,6 @@
+#ifndef CONFIG_H
+#define CONFIG_H
+
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <SPIFFS.h>
@@ -15,9 +18,20 @@ struct Config {
     String mqttPassword = "";
     String mqttTopicPrefix = "wirelessthermo";
     bool mqttEnabled = false;
+
+    // OpenTherm adapter pins (OLED uses GPIO 6/8)
+    int otInPin = 4;               // adapter output -> ESP input (from boiler)
+    int otOutPin = 5;              // ESP output -> adapter input (to boiler)
+
+    // Boiler control
+    float chMaxSetpoint = 75.0;    // upper limit for the flow setpoint, °C
+    int failsafeTimeoutMin = 15;   // minutes without HA command/heartbeat before fail-safe
+    float failsafeSetpoint = 40.0; // fail-safe flow setpoint, °C (0 = CH off)
 };
 
 
 bool saveConfiguration(const Config &config);
 void initConfig();
 Config getCurrentConfig();
+
+#endif

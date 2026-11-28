@@ -18,7 +18,7 @@ bool loadConfiguration() {
     }
   
     // Allocate a JsonDocument
-    StaticJsonDocument<512> doc;
+    StaticJsonDocument<1024> doc;
     
     // Parse JSON
     DeserializationError error = deserializeJson(doc, configFile);
@@ -39,20 +39,22 @@ bool loadConfiguration() {
     config.mqttPassword = doc["mqttPassword"].as<String>();
     config.mqttTopicPrefix = doc["mqttTopicPrefix"] | "wirelessthermo";
     config.mqttEnabled = doc["mqttEnabled"] | false;
-    
-    LOG_INFO("Configuration loaded successfully");
-    
-    LOG_INFO("Loaded configuration: ");
+    config.otInPin = doc["otInPin"] | 4;
+    config.otOutPin = doc["otOutPin"] | 5;
+    config.chMaxSetpoint = doc["chMaxSetpoint"] | 75.0f;
+    config.failsafeTimeoutMin = doc["failsafeTimeoutMin"] | 15;
+    config.failsafeSetpoint = doc["failsafeSetpoint"] | 40.0f;
 
-    LOG_PRINTF("wifiSsid: %s", config.wifiSsid);
-    LOG_PRINTF("wifiPassword: %s", config.wifiPassword);
-    LOG_PRINTF("mqttServer: %s", config.mqttServer);
-    LOG_PRINTF("mqttPort: %d", config.mqttPort);
-    LOG_PRINTF("mqttUsername: %s", config.mqttUsername);
-    LOG_PRINTF("mqttPassword: %s", config.mqttPassword);
-    LOG_PRINTF("mqttTopicPrefix: %s", config.mqttTopicPrefix);
-    LOG_PRINTF("mqttEnabled: %s", config.mqttEnabled ? "true" : "false");
-    
+    LOG_INFO("Configuration loaded successfully");
+    LOG_INFO_F("wifiSsid: %s", config.wifiSsid.c_str());
+    LOG_INFO_F("mqttServer: %s:%d (enabled: %s)", config.mqttServer.c_str(), config.mqttPort,
+               config.mqttEnabled ? "true" : "false");
+    LOG_INFO_F("mqttUsername: %s", config.mqttUsername.c_str());
+    LOG_INFO_F("mqttTopicPrefix: %s", config.mqttTopicPrefix.c_str());
+    LOG_INFO_F("OpenTherm pins: in=%d out=%d", config.otInPin, config.otOutPin);
+    LOG_INFO_F("chMaxSetpoint: %.1f, failsafe: %d min -> %.1f C", config.chMaxSetpoint,
+               config.failsafeTimeoutMin, config.failsafeSetpoint);
+
     return true;
   }
 
@@ -65,7 +67,7 @@ bool loadConfiguration() {
     }
   
     // Allocate a JsonDocument
-    StaticJsonDocument<512> doc;
+    StaticJsonDocument<1024> doc;
     
     // Set values
     doc["wifiSsid"] = newConfig.wifiSsid;
@@ -76,6 +78,11 @@ bool loadConfiguration() {
     doc["mqttPassword"] = newConfig.mqttPassword;
     doc["mqttTopicPrefix"] = newConfig.mqttTopicPrefix;
     doc["mqttEnabled"] = newConfig.mqttEnabled;
+    doc["otInPin"] = newConfig.otInPin;
+    doc["otOutPin"] = newConfig.otOutPin;
+    doc["chMaxSetpoint"] = newConfig.chMaxSetpoint;
+    doc["failsafeTimeoutMin"] = newConfig.failsafeTimeoutMin;
+    doc["failsafeSetpoint"] = newConfig.failsafeSetpoint;
     
     // Serialize JSON to file
     if (serializeJson(doc, configFile) == 0) {

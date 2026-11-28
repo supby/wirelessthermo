@@ -37,10 +37,11 @@ function Settings() {
   }
 
   const handleChange = (e) => {
-    const { name, value } = e.target;
+    const { name, value, type } = e.target;
     setConfig(prevConfig => ({
       ...prevConfig,
-      [name]: value
+      // Firmware expects numbers, not numeric strings
+      [name]: type === 'number' ? (value === '' ? '' : Number(value)) : value
     }));
   };
 
@@ -213,6 +214,34 @@ function Settings() {
                 className="form-control"
                 disabled={!config.mqttEnabled}
               />
+            </div>
+          </div>
+          <div className="form-section">
+            <h3>Boiler (OpenTherm)</h3>
+            <div className="form-group">
+              <label htmlFor="otInPin">OpenTherm IN pin (GPIO):</label>
+              <input type="number" id="otInPin" name="otInPin" value={config.otInPin ?? 4}
+                onChange={handleChange} className="form-control" min="0" max="21" />
+            </div>
+            <div className="form-group">
+              <label htmlFor="otOutPin">OpenTherm OUT pin (GPIO):</label>
+              <input type="number" id="otOutPin" name="otOutPin" value={config.otOutPin ?? 5}
+                onChange={handleChange} className="form-control" min="0" max="21" />
+            </div>
+            <div className="form-group">
+              <label htmlFor="chMaxSetpoint">Max flow setpoint (°C):</label>
+              <input type="number" id="chMaxSetpoint" name="chMaxSetpoint" value={config.chMaxSetpoint ?? 75}
+                onChange={handleChange} className="form-control" min="20" max="90" step="0.5" />
+            </div>
+            <div className="form-group">
+              <label htmlFor="failsafeTimeoutMin">Fail-safe after no HA command for (minutes):</label>
+              <input type="number" id="failsafeTimeoutMin" name="failsafeTimeoutMin" value={config.failsafeTimeoutMin ?? 15}
+                onChange={handleChange} className="form-control" min="1" max="1440" />
+            </div>
+            <div className="form-group">
+              <label htmlFor="failsafeSetpoint">Fail-safe flow setpoint (°C, 0 = heating off):</label>
+              <input type="number" id="failsafeSetpoint" name="failsafeSetpoint" value={config.failsafeSetpoint ?? 40}
+                onChange={handleChange} className="form-control" min="0" max="90" step="0.5" />
             </div>
           </div>
           <button type="button" onClick={onSave}>Save Settings</button>
