@@ -227,7 +227,7 @@ pio run -e lolin_c3_mini
 pio run -e lolin_c3_mini -t upload
 
 # Monitor serial output
-pio device monitor -b 115200
+pio device monitor -b 115200   # log comes over the C3's native USB (/dev/ttyACM0)
 ```
 
 ## Dependencies

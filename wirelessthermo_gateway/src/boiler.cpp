@@ -221,6 +221,23 @@ void handleBoilerLoop() {
     st.otOnline = lastOkMs != 0 && (now - lastOkMs) < ONLINE_TIMEOUT_MS;
     updateEffective();
 
+    // Log link changes, and remind every 60 s while the boiler is silent
+    static bool loggedOnline = false;
+    static unsigned long lastOfflineLog = 0;
+    if (st.otOnline != loggedOnline) {
+        loggedOnline = st.otOnline;
+        if (st.otOnline) {
+            LOG_INFO("OpenTherm: boiler is responding");
+        } else {
+            LOG_WARNING_F("OpenTherm: boiler stopped responding (frames %lu, errors %lu)", st.frames, st.errors);
+        }
+        lastOfflineLog = now;
+    } else if (!st.otOnline && now > ONLINE_TIMEOUT_MS && now - lastOfflineLog >= 60000) {
+        lastOfflineLog = now;
+        LOG_WARNING_F("OpenTherm: no response from boiler on in=GPIO%d/out=GPIO%d (frames %lu, errors %lu)",
+                      getCurrentConfig().otInPin, getCurrentConfig().otOutPin, st.frames, st.errors);
+    }
+
     if (!ot->isReady()) return;
 
     if (step == STEP_DONE) {
