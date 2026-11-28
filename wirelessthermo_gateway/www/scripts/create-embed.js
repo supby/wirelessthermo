@@ -17,7 +17,7 @@ const embedHTML = `<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Minimal React App Embed</title>
+  <title>WirelessThermo Gateway</title>
   <style>
 ${fs.readFileSync(path.join(distDir, cssFile), 'utf8')}
   </style>
@@ -36,7 +36,7 @@ fs.writeFileSync(path.join(distDir, 'embed.html'), embedHTML);
 
 // Create a minimalist version that can be embedded in another HTML file
 const embedCode = `
-<!-- Start Minimal React App -->
+<!-- Start WirelessThermo Gateway UI -->
 <div id="root"></div>
 <style>
 ${fs.readFileSync(path.join(distDir, cssFile), 'utf8')}
@@ -44,7 +44,7 @@ ${fs.readFileSync(path.join(distDir, cssFile), 'utf8')}
 <script>
 ${fs.readFileSync(path.join(distDir, jsFile), 'utf8')}
 </script>
-<!-- End Minimal React App -->
+<!-- End WirelessThermo Gateway UI -->
 `;
 
 fs.writeFileSync(path.join(distDir, 'embed-code.html'), embedCode);
