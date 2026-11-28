@@ -15,7 +15,7 @@ It is also an **OpenTherm master**: through an OpenTherm adapter it controls the
 
 ### Boards
 
-The board is chosen at build time with the PlatformIO environment. Pins and WiFi TX power come from that environment's `build_flags` in `platformio.ini`; the OpenTherm pins can still be changed later in the web UI.
+The board is chosen at build time with the PlatformIO environment. Pins, WiFi TX power and the model name (shown in Home Assistant, on the status page and in the boot log) come from that environment's `build_flags` in `platformio.ini`; the OpenTherm pins can still be changed later in the web UI.
 
 | | `esp32dev` (recommended) | `lolin_c3_mini` |
 |---|---|---|
@@ -26,6 +26,7 @@ The board is chosen at build time with the PlatformIO environment. Pins and WiFi
 | OpenTherm OUT (ESP → adapter) | GPIO 18 | GPIO 10 (hat D1) |
 | OLED SDA / SCL | GPIO 21 / 22 | GPIO 6 / 5 |
 | Serial log | `/dev/ttyUSB0` (CP2102) | `/dev/ttyACM0` (native USB) |
+| Model name (`GATEWAY_MODEL`) | ESP32 (WROOM-32U) OpenTherm gateway | ESP32-C3 (Lolin C3 Mini) OpenTherm gateway |
 
 Power the adapter's logic side and the OLED from **3V3**, not 5V/VIN: their pull-ups would put 5 V on the ESP's data pins. On the ESP32, avoid GPIO 6–11 (internal flash), 0/2/5/12/15 (strapping) and 34–39 (input only, no pull-ups).
 

@@ -35,7 +35,7 @@ static void addDevice(JsonObject dev) {
     ids.add("wirelessthermo_" + macId());
     dev["name"] = "Boiler";
     dev["manufacturer"] = "wirelessthermo";
-    dev["model"] = "ESP32-C3 OpenTherm gateway";
+    dev["model"] = GATEWAY_MODEL;
     dev["sw_version"] = FIRMWARE_VERSION;
     if (WiFi.isConnected()) {
         dev["configuration_url"] = "http://" + WiFi.localIP().toString() + "/";

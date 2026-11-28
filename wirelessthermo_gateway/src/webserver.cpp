@@ -219,6 +219,7 @@ void handleStatusGet() {
   
   // Firmware version
   doc["firmwareVersion"] = FIRMWARE_VERSION;
+  doc["model"] = GATEWAY_MODEL;
   
   String response;
   serializeJson(doc, response);
