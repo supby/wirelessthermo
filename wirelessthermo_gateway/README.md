@@ -24,7 +24,7 @@ The board is chosen at build time with the PlatformIO environment. Pins, WiFi TX
 | WiFi TX power | 19.5 dBm | 5 dBm (see below) |
 | OpenTherm IN (adapter → ESP) | GPIO 19 | GPIO 8 (hat D2) |
 | OpenTherm OUT (ESP → adapter) | GPIO 18 | GPIO 10 (hat D1) |
-| OLED SDA / SCL | GPIO 21 / 22 | GPIO 6 / 5 |
+| OLED SDA / SCL | GPIO 27 / 14 | GPIO 6 / 5 |
 | Serial log | `/dev/ttyUSB0` (CP2102) | `/dev/ttyACM0` (native USB) |
 | Model name (`GATEWAY_MODEL`) | ESP32 (WROOM-32U) OpenTherm gateway | ESP32-C3 (Lolin C3 Mini) OpenTherm gateway |
 
