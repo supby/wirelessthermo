@@ -151,14 +151,31 @@ void updateDisplayState(DisplayState newState) {
 
     setBoilerState(currentDisplayState);
     
+    unsigned long t0 = millis();
     display.display();
+    unsigned long took = millis() - t0;
+
+    // A full frame takes ~25 ms. If it was much slower or the display stopped
+    // answering, drop it and let handleDisplayLoop() find and re-init it.
+    Wire.beginTransmission(SCREEN_ADDRESS);
+    uint8_t err = Wire.endTransmission();
+    if (err != 0 || took > 500) {
+        LOG_WARNING_F("OLED stopped responding (I2C error %u, frame took %lu ms), will re-check",
+                      err, took);
+        displayPresent = false;
+    }
 
 }
 
 // One probe for the OLED. Frees a stuck bus first (a slave holding SDA low).
 static bool probeDisplay(bool logFailure) {
   Wire.end();
+  // Line levels with the ESP32 not driving them (internal pull-ups on, as
+  // the I2C driver uses them): both should be high
   pinMode(SDA_PIN, INPUT_PULLUP);
+  pinMode(SLC_PIN, INPUT_PULLUP);
+  delayMicroseconds(50);
+  int idleSda = digitalRead(SDA_PIN), idleScl = digitalRead(SLC_PIN);
   if (digitalRead(SDA_PIN) == LOW) {
     digitalWrite(SLC_PIN, HIGH);
     pinMode(SLC_PIN, OUTPUT_OPEN_DRAIN);
@@ -176,8 +193,7 @@ static bool probeDisplay(bool logFailure) {
   Wire.beginTransmission(SCREEN_ADDRESS);
   uint8_t err = Wire.endTransmission();
   if (err != 0 && logFailure) {
-    LOG_DEBUG_F("OLED probe: I2C error %u, SDA=%d SCL=%d", err,
-                digitalRead(SDA_PIN), digitalRead(SLC_PIN));
+    LOG_DEBUG_F("OLED probe: I2C error %u, idle lines SDA=%d SCL=%d", err, idleSda, idleScl);
   }
   return err == 0;
 }
