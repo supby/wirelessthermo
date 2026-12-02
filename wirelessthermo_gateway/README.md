@@ -217,7 +217,9 @@ The dev environment includes a mock Express server that simulates the device API
 
 ## OLED Display
 
-The display is optional. At boot the firmware probes I2C address `0x3C` on the board's SDA/SCL pins (see Boards). If nothing answers, it logs a warning and runs without a display, and the web server, MQTT and OpenTherm all work as normal. If you connect the OLED later, reboot so it is detected.
+The display is optional and runs in its own background task, so a missing, slow or faulty display never blocks the gateway: the web server, MQTT and OpenTherm work the same with or without it. The task probes I2C address `0x3C` on the board's SDA/SCL pins (see Boards) at boot. If nothing answers, it keeps checking (every 3 s for 5 minutes, then every minute), so an OLED connected later is picked up without a reboot. If the display stops responding while running, it is re-detected and re-initialized.
+
+If the display only shows up after a while, or drops out, check the jumper contacts first, especially VCC and GND: a module that is only partly powered can hold SCL low.
 
 Shows at-a-glance device status (refreshed every 2 s):
 - "BLE" when the controller is connected, WiFi icon (connected) or "AP" text (access point mode)
