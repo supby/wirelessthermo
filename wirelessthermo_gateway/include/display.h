@@ -44,10 +44,13 @@ struct DisplayState {
 };
 
 
+// Starts the display task: it finds the (optional) OLED, keeps looking for it
+// if it is missing or drops out, and draws the latest state. Nothing here
+// blocks the caller on I2C.
 void initDisplay();
-// true if an OLED answered on I2C at boot (the display is optional)
+// true while an OLED answers on I2C
 bool isDisplayPresent();
-void handleDisplayLoop();  // keeps looking for an OLED that wasn't there at boot
+// Hands the latest state to the display task (non-blocking)
 void updateDisplayState(DisplayState newState);
 void setWiFiState(bool connected, bool apMode);
 void setMQTTConnected(bool connected);

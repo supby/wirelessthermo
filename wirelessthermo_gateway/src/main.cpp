@@ -89,7 +89,6 @@ void loop() {
     LOG_INFO_F("BLE connection state changed: %s", bleConnected ? "connected" : "disconnected");
   }
 
-  handleDisplayLoop();
   unsigned long nowMs = millis();
   if (nowMs - lastDisplayUpdate >= DISPLAY_INTERVAL) {
     lastDisplayUpdate = nowMs;
