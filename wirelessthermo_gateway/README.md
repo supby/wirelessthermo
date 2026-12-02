@@ -24,7 +24,7 @@ The board is chosen at build time with the PlatformIO environment. Pins, WiFi TX
 | WiFi TX power | 19.5 dBm | 5 dBm (see below) |
 | OpenTherm IN (adapter → ESP) | GPIO 19 | GPIO 8 (hat D2) |
 | OpenTherm OUT (ESP → adapter) | GPIO 18 | GPIO 10 (hat D1) |
-| OLED SDA / SCL | GPIO 21 / 22 | GPIO 6 / 5 |
+| OLED SDA / SCL | GPIO 27 / 14 | GPIO 6 / 5 |
 | Serial log | `/dev/ttyUSB0` (CP2102) | `/dev/ttyACM0` (native USB) |
 | Model name (`GATEWAY_MODEL`) | ESP32 (WROOM-32U) OpenTherm gateway | ESP32-C3 (Lolin C3 Mini) OpenTherm gateway |
 
@@ -217,7 +217,9 @@ The dev environment includes a mock Express server that simulates the device API
 
 ## OLED Display
 
-The display is optional. At boot the firmware probes I2C address `0x3C` on the board's SDA/SCL pins (see Boards). If nothing answers, it logs a warning and runs without a display, and the web server, MQTT and OpenTherm all work as normal. If you connect the OLED later, reboot so it is detected.
+The display is optional and runs in its own background task, so a missing, slow or faulty display never blocks the gateway: the web server, MQTT and OpenTherm work the same with or without it. The task probes I2C address `0x3C` on the board's SDA/SCL pins (see Boards) at boot. If nothing answers, it keeps checking (every 3 s for 5 minutes, then every minute), so an OLED connected later is picked up without a reboot. If the display stops responding while running, it is re-detected and re-initialized.
+
+If the display only shows up after a while, or drops out, check the jumper contacts first, especially VCC and GND: a module that is only partly powered can hold SCL low.
 
 Shows at-a-glance device status (refreshed every 2 s):
 - "BLE" when the controller is connected, WiFi icon (connected) or "AP" text (access point mode)
