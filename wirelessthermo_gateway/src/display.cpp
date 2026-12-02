@@ -155,41 +155,81 @@ void updateDisplayState(DisplayState newState) {
 
 }
 
+// One probe for the OLED. Frees a stuck bus first (a slave holding SDA low).
+static bool probeDisplay(bool logFailure) {
+  Wire.end();
+  pinMode(SDA_PIN, INPUT_PULLUP);
+  if (digitalRead(SDA_PIN) == LOW) {
+    digitalWrite(SLC_PIN, HIGH);
+    pinMode(SLC_PIN, OUTPUT_OPEN_DRAIN);
+    for (int i = 0; i < 9 && digitalRead(SDA_PIN) == LOW; i++) {
+      digitalWrite(SLC_PIN, LOW);
+      delayMicroseconds(5);
+      digitalWrite(SLC_PIN, HIGH);
+      delayMicroseconds(5);
+    }
+  }
+
+  // Short timeout so a missing display can't stall the loop
+  Wire.begin(SDA_PIN, SLC_PIN);
+  Wire.setTimeOut(20);
+  Wire.beginTransmission(SCREEN_ADDRESS);
+  uint8_t err = Wire.endTransmission();
+  if (err != 0 && logFailure) {
+    LOG_DEBUG_F("OLED probe: I2C error %u, SDA=%d SCL=%d", err,
+                digitalRead(SDA_PIN), digitalRead(SLC_PIN));
+  }
+  return err == 0;
+}
+
+static bool startDisplay() {
+  if (!display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)) {
+    LOG_ERROR("SSD1306 init failed, running without display");
+    return false;
+  }
+  displayPresent = true;
+  LOG_INFO_F("Display initialized (SDA %d, SCL %d)", SDA_PIN, SLC_PIN);
+  // Redraw whatever state we already have
+  updateDisplayState(currentDisplayState);
+  return true;
+}
+
 void initDisplay() {
 
   LOG_INFO("Initializing display...");
 
-  // Initialize I2C with a short timeout so a missing display can't stall the loop
-  Wire.begin(SDA_PIN, SLC_PIN);
-  Wire.setTimeOut(20);
-
-  // Probe for the OLED before using it
-  Wire.beginTransmission(SCREEN_ADDRESS);
-  if (Wire.endTransmission() != 0) {
-    LOG_WARNING_F("No OLED found at 0x%02X (SDA %d, SCL %d), running without display",
-                  SCREEN_ADDRESS, SDA_PIN, SLC_PIN);
-    displayPresent = false;
-    return;
-  }
-
-  if (!display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)) {
-    LOG_ERROR("SSD1306 init failed, running without display");
-    displayPresent = false;
-    return;
-  }
-  displayPresent = true;
-
-  // set default empty state
-  updateDisplayState(DisplayState{
+  currentDisplayState = DisplayState{
     .init = true,
     .wifiConnected = false,
     .apMode = false,
     .mqttConnected = false,
     .bleConnected = false,
     .ipAddress = ""
-  });
+  };
 
-  LOG_INFO("Display initialized");
+  if (probeDisplay(true)) {
+    startDisplay();
+    return;
+  }
+  // The bus can be busy for a while after a reset (SCL seen held low on the
+  // ESP32), so don't give up: handleDisplayLoop() keeps probing.
+  LOG_WARNING_F("No OLED found at 0x%02X (SDA %d, SCL %d) yet, will keep checking",
+                SCREEN_ADDRESS, SDA_PIN, SLC_PIN);
+}
+
+void handleDisplayLoop() {
+  static unsigned long lastProbe = 0;
+  static uint16_t probes = 0;
+  if (displayPresent) return;
+  // Every 3 s for the first 5 minutes, then every minute
+  unsigned long interval = probes < 100 ? 3000 : 60000;
+  if (millis() - lastProbe < interval) return;
+  lastProbe = millis();
+  probes++;
+  if (probeDisplay(probes <= 3 || probes % 10 == 0)) {
+    LOG_INFO_F("OLED found after %u retries", probes);
+    startDisplay();
+  }
 }
 
 

@@ -47,6 +47,7 @@ struct DisplayState {
 void initDisplay();
 // true if an OLED answered on I2C at boot (the display is optional)
 bool isDisplayPresent();
+void handleDisplayLoop();  // keeps looking for an OLED that wasn't there at boot
 void updateDisplayState(DisplayState newState);
 void setWiFiState(bool connected, bool apMode);
 void setMQTTConnected(bool connected);
