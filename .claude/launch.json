@@ -7,7 +7,7 @@
       "runtimeArgs": [
         "wirelessthermo_gateway/www/mock-server.js"
       ],
-      "port": 3000
+      "port": 3100
     },
     {
       "name": "gateway-web-ui",

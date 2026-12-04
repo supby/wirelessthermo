@@ -80,7 +80,7 @@ module.exports = {
     open: true,
     proxy: {
       '/api': {
-        target: 'http://localhost:3000',
+        target: `http://localhost:${process.env.MOCK_PORT || 3100}`,
         secure: false
       }
     }

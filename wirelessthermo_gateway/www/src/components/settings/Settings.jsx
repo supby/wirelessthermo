@@ -221,12 +221,12 @@ function Settings() {
             <div className="form-group">
               <label htmlFor="otInPin">OpenTherm IN pin (GPIO):</label>
               <input type="number" id="otInPin" name="otInPin" value={config.otInPin ?? 8}
-                onChange={handleChange} className="form-control" min="0" max="21" />
+                onChange={handleChange} className="form-control" min="0" max="39" />
             </div>
             <div className="form-group">
               <label htmlFor="otOutPin">OpenTherm OUT pin (GPIO):</label>
               <input type="number" id="otOutPin" name="otOutPin" value={config.otOutPin ?? 10}
-                onChange={handleChange} className="form-control" min="0" max="21" />
+                onChange={handleChange} className="form-control" min="0" max="39" />
             </div>
             <div className="form-group">
               <label htmlFor="chMaxSetpoint">Max flow setpoint (°C):</label>
@@ -242,6 +242,20 @@ function Settings() {
               <label htmlFor="failsafeSetpoint">Fail-safe flow setpoint (°C, 0 = heating off):</label>
               <input type="number" id="failsafeSetpoint" name="failsafeSetpoint" value={config.failsafeSetpoint ?? 40}
                 onChange={handleChange} className="form-control" min="0" max="90" step="0.5" />
+            </div>
+          </div>
+          <div className="form-section">
+            <h3>Bluetooth thermostat</h3>
+            <div className="form-group form-group-checkbox">
+              <input
+                type="checkbox"
+                id="bleEnabled"
+                name="bleEnabled"
+                checked={!!config.bleEnabled}
+                onChange={(e) => setConfig({...config, bleEnabled: e.target.checked})}
+                className="form-control-checkbox"
+              />
+              <label htmlFor="bleEnabled">Enable BLE link to the wireless thermostat</label>
             </div>
           </div>
           <button type="button" onClick={onSave}>Save Settings</button>

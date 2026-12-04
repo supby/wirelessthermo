@@ -5,6 +5,7 @@ function Status() {
   const [status, setStatus] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [lastUpdated, setLastUpdated] = useState(null);
 
   useEffect(() => {
     const fetchStatus = async () => {
@@ -16,6 +17,7 @@ function Status() {
         }
         const data = await response.json();
         setStatus(data);
+        setLastUpdated(new Date());  // when this page last got data from the gateway
         setError(null);
       } catch (err) {
         setError('Failed to fetch status data. Please try again later.');
@@ -72,6 +74,13 @@ function Status() {
             <div className={`status-indicator ${status.mqttConnected ? 'connected' : 'disconnected'}`}>
               <div className="indicator-label">MQTT</div>
               <div className="indicator-value">{status.mqttConnected ? 'Connected' : 'Disconnected'}</div>
+            </div>
+
+            <div className={`status-indicator ${!status.bleEnabled ? 'disabled' : (status.bleConnected ? 'connected' : 'disconnected')}`}>
+              <div className="indicator-label">Bluetooth</div>
+              <div className="indicator-value">
+                {!status.bleEnabled ? 'Disabled' : (status.bleConnected ? 'Connected' : 'Searching')}
+              </div>
             </div>
           </div>
           
@@ -182,7 +191,7 @@ function Status() {
             <div className="status-item full-width">
               <div className="status-label">Last Updated</div>
               <div className="status-value">
-                {new Date(status.lastReading).toLocaleString()}
+                {lastUpdated ? lastUpdated.toLocaleString() : '—'}
               </div>
             </div>
           </div>
