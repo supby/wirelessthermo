@@ -165,6 +165,10 @@ Discovery configs are retained under `homeassistant/<component>/wt_<mac>/<key>/c
 | `sensor.boiler_oem_fault_code` | OEM fault code | OT, diagnostic (ID 5 low byte) |
 | `sensor.boiler_oem_diagnostic_code` | OEM diagnostic code | OT, diagnostic (ID 115) |
 | `sensor.boiler_last_command_age` | Last command age | diagnostic, seconds since the last HA command |
+| `sensor.boiler_free_memory` | Free memory | diagnostic, kB of free heap |
+| `sensor.boiler_largest_free_block` | Largest free memory block | diagnostic, kB |
+| `sensor.boiler_uptime` | Uptime | diagnostic, seconds since boot |
+| `sensor.boiler_last_reset` | Last reset reason | diagnostic: power-on, software restart, crash (panic), watchdog, brownout, ... |
 
 Entity IDs come from `default_entity_id` and only apply when HA first creates an entity. If an ID is already taken, HA adds a suffix.
 
@@ -176,8 +180,8 @@ A React single-page application embedded directly in firmware flash. Built with 
 
 | Route | Description |
 |-------|-------------|
-| `/` or `/status` | Device status: boiler (OpenTherm link, CH, flow/setpoint, return, modulation, DHW, fail-safe), room readings, WiFi, MQTT |
-| `/settings` | Configuration form: WiFi credentials, MQTT broker, OpenTherm pins, max setpoint, fail-safe |
+| `/` or `/status` | Device status: boiler (OpenTherm link, CH, flow/setpoint, return, modulation, DHW, fail-safe), room readings, WiFi, MQTT, Bluetooth |
+| `/settings` | Configuration form: WiFi credentials, MQTT broker, OpenTherm pins, max setpoint, fail-safe, Bluetooth thermostat |
 
 ### REST API
 
@@ -185,7 +189,7 @@ A React single-page application embedded directly in firmware flash. Built with 
 |----------|--------|-------------|
 | `/api/config` | GET | Retrieve current configuration |
 | `/api/config` | POST | Save new configuration (triggers device restart) |
-| `/api/status` | GET | Device status, room readings, connectivity info, `boiler` object |
+| `/api/status` | GET | Device status, room readings, connectivity info, `boiler` object, `heap` (`free`, `minFree`, `largestBlock`), `uptimeSeconds`, `resetReason` |
 
 ### Configuration keys (`/config.json` on SPIFFS)
 
@@ -197,6 +201,7 @@ A React single-page application embedded directly in firmware flash. Built with 
 | `chMaxSetpoint` | `75` | Max flow setpoint, °C |
 | `failsafeTimeoutMin` | `15` | Minutes without an HA command before the fail-safe (1–1440) |
 | `failsafeSetpoint` | `40` | Fail-safe flow setpoint, °C; `0` = CH off |
+| `bleEnabled` | `false` | BLE link to the wireless thermostat. When off, Bluetooth is never started and its memory is released |
 
 ### Developing the Web UI
 
@@ -214,6 +219,14 @@ npm run build:embed
 ```
 
 The dev environment includes a mock Express server that simulates the device API.
+
+## Health
+
+The gateway is meant to run for weeks, so it watches its own memory:
+
+- At boot it logs the reason for the last reset (power-on, software restart, crash, watchdog, brownout).
+- The heap is checked every 10 s and logged every 10 minutes. If free memory stays critically low (under 20 kB free, or no block of 8 kB) for a minute, the gateway restarts itself cleanly rather than run on with MQTT and the web server failing.
+- Free memory, the largest free block, uptime and the last reset reason are in `/api/status` and in HA as diagnostic sensors. A steadily falling free-memory graph means a leak; a `crash (panic)` or `watchdog` reset reason means a firmware fault.
 
 ## OLED Display
 
@@ -274,6 +287,7 @@ wirelessthermo_gateway/
 │   ├── config.h      # Configuration struct and SPIFFS interface
 │   ├── display.h     # OLED display state and functions
 │   ├── ha.h          # Home Assistant MQTT discovery/topics
+│   ├── health.h      # Heap/uptime/reset-reason monitoring
 │   ├── log.h         # Logging macros
 │   ├── mqtt.h        # MQTT config struct and functions
 │   ├── webserver.h   # HTTP route setup and handlers
@@ -285,6 +299,7 @@ wirelessthermo_gateway/
 │   ├── config.cpp    # SPIFFS config load/save (JSON)
 │   ├── display.cpp   # SSD1306 OLED rendering
 │   ├── ha.cpp        # HA discovery, boiler state, MQTT commands
+│   ├── health.cpp    # Heap checks, low-memory restart
 │   ├── mqtt.cpp      # MQTT connect/publish/subscribe logic
 │   ├── webserver.cpp # HTTP routes and REST API handlers
 │   └── wifi.cpp      # WiFi STA connection + AP fallback
