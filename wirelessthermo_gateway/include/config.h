@@ -34,6 +34,10 @@ struct Config {
     float chMaxSetpoint = 75.0;    // upper limit for the flow setpoint, °C
     int failsafeTimeoutMin = 15;   // minutes without HA command/heartbeat before fail-safe
     float failsafeSetpoint = 40.0; // fail-safe flow setpoint, °C (0 = CH off)
+
+    // BLE link to the wireless thermostat controller. Off by default: when
+    // off, the Bluetooth stack is never started and its memory is freed.
+    bool bleEnabled = false;
 };
 
 

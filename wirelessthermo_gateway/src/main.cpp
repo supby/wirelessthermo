@@ -6,10 +6,12 @@
 #include "log.h"
 #include "wifi.h"
 #include "display.h"
+#include "health.h"
 #include "mqtt.h"
 #include "ble.h"
 #include "boiler.h"
 #include "ha.h"
+#include <esp_bt.h>
 
 // MQTT publish interval for thermostat data
 static unsigned long lastMQTTPublish = 0;
@@ -17,6 +19,9 @@ const unsigned long MQTT_PUBLISH_INTERVAL = 5000;  // Publish every 5 seconds
 
 // Track BLE connection state for logging
 static bool lastBLEState = false;
+
+// BLE link to the thermostat (Settings -> Bluetooth thermostat), read once at boot
+static bool bleEnabled = false;
 
 // OLED refresh
 static unsigned long lastDisplayUpdate = 0;
@@ -49,10 +54,21 @@ void setup() {
   LOG_INIT(115200);
   LOG_PRINTLN_F("Logging system initialized");
   LOG_INFO_F("%s, firmware %s", GATEWAY_MODEL, FIRMWARE_VERSION);
+  initHealth();
   
   initDisplay();
   
   initConfig();
+
+  bleEnabled = getCurrentConfig().bleEnabled;
+  if (!bleEnabled) {
+    // Bluetooth is never used: give its reserved memory back to the heap
+    // (only possible before it is started; a config change reboots anyway)
+    uint32_t before = ESP.getFreeHeap();
+    esp_err_t err = esp_bt_mem_release(ESP_BT_MODE_BTDM);
+    LOG_INFO_F("BLE disabled in settings: released Bluetooth memory (%s, heap %u -> %u B)",
+               esp_err_to_name(err), before, ESP.getFreeHeap());
+  }
 
   // Start the OpenTherm master early: the boiler expects regular traffic
   initBoiler();
@@ -61,7 +77,9 @@ void setup() {
 
   // The C3 has one radio: keep BLE off in setup (AP) mode so the access
   // point stays usable. It starts once the gateway is on the home WiFi.
-  if (!isWiFiSetupMode()) {
+  if (!bleEnabled) {
+    // nothing to do
+  } else if (!isWiFiSetupMode()) {
     initBLE();
   } else {
     LOG_INFO("Setup mode: BLE stays off until WiFi is configured");
@@ -73,14 +91,17 @@ void setup() {
 }
 
 void loop() {
+  handleHealthLoop();
   handleBoilerLoop();
   handleClient();
   handleMQTTLoop();
   handleWiFiLoop();
-  if (!isBLEInitialized() && !isWiFiSetupMode()) {
-    initBLE();
+  if (bleEnabled) {
+    if (!isBLEInitialized() && !isWiFiSetupMode()) {
+      initBLE();
+    }
+    handleBLELoop();
   }
-  handleBLELoop();
   handleHALoop();
 
   bool bleConnected = isBLEConnected();

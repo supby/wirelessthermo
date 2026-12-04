@@ -1,3 +1,4 @@
+#include "health.h"
 #include "ha.h"
 #include "boiler.h"
 #include "config.h"
@@ -170,6 +171,19 @@ void publishDiscovery() {
         d["entity_category"] = "diagnostic";
     });
 
+    // Gateway health (diagnostic)
+    stateSensor("free_memory", "Free memory", "heap_free", "kB", "data_size", "mdi:memory", true,
+                AVAIL_GATEWAY);
+    stateSensor("largest_free_block", "Largest free memory block", "heap_largest", "kB", "data_size",
+                "mdi:memory", true, AVAIL_GATEWAY);
+    stateSensor("uptime", "Uptime", "uptime", "s", "duration", "mdi:timer-outline", true, AVAIL_GATEWAY);
+    publishEntity("sensor", "last_reset", "Last reset reason", AVAIL_GATEWAY, [&](JsonDocument& d) {
+        d["state_topic"] = mqttTopic("boiler/state");
+        d["value_template"] = "{{ value_json.reset_reason }}";
+        d["icon"] = "mdi:restart-alert";
+        d["entity_category"] = "diagnostic";
+    });
+
     binarySensor("flame", "Flame", "flame", "heat", "mdi:fire", false);
     binarySensor("ch_active", "Central heating active", "ch_active", "heat", "mdi:radiator", false);
     binarySensor("dhw_active", "Hot water active", "dhw_active", "heat", "mdi:water-boiler", false);
@@ -215,7 +229,7 @@ void publishBoilerState() {
         publishMessage("boiler/ot", s.otOnline ? "online" : "offline", true);
     }
 
-    StaticJsonDocument<768> doc;
+    StaticJsonDocument<1024> doc;
     doc["ot_online"] = s.otOnline;
     doc["ch_requested"] = s.chRequested;
     doc["dhw_requested"] = s.dhwRequested;
@@ -238,7 +252,13 @@ void publishBoilerState() {
     setCode(doc, "oem_fault_code", s.oemFaultCode);
     setCode(doc, "oem_diagnostic_code", s.oemDiagnosticCode);
 
-    char payload[768];
+    HealthInfo h = getHealth();
+    doc["heap_free"] = roundf(h.freeHeap / 102.4f) / 10.0f;      // kB, 1 decimal
+    doc["heap_largest"] = roundf(h.largestBlock / 102.4f) / 10.0f;
+    doc["uptime"] = h.uptimeSeconds;
+    doc["reset_reason"] = h.resetReason;
+
+    char payload[1024];
     serializeJson(doc, payload, sizeof(payload));
     publishMessage("boiler/state", payload, false);
 }

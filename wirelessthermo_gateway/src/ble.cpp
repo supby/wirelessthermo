@@ -77,6 +77,11 @@ class AdvertisedDeviceCallbacks : public BLEAdvertisedDeviceCallbacks {
     }
 };
 
+// One instance for all scans: creating a new one per scan (every ~15 s)
+// leaked memory until the gateway ran out of heap and crashed
+static AdvertisedDeviceCallbacks advertisedDeviceCallbacks;
+static bool scanConfigured = false;
+
 // Client disconnect callback
 class ClientCallbacks : public BLEClientCallbacks {
     void onConnect(BLEClient* pClient) {
@@ -153,10 +158,13 @@ static void startScan() {
 
     LOG_INFO("Starting BLE scan for thermostat...");
     BLEScan* pBLEScan = BLEDevice::getScan();
-    pBLEScan->setAdvertisedDeviceCallbacks(new AdvertisedDeviceCallbacks(), true);
-    pBLEScan->setInterval(1349);
-    pBLEScan->setWindow(449);
-    pBLEScan->setActiveScan(true);
+    if (!scanConfigured) {
+        pBLEScan->setAdvertisedDeviceCallbacks(&advertisedDeviceCallbacks, true);
+        pBLEScan->setInterval(1349);
+        pBLEScan->setWindow(449);
+        pBLEScan->setActiveScan(true);
+        scanConfigured = true;
+    }
     scanning = true;
     // Background scan: the callback form returns immediately (the plain
     // start(5) blocks the main loop - web server, OpenTherm - for 5 s)

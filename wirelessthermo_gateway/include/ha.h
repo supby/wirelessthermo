@@ -16,7 +16,7 @@
 //   <prefix>/command              JSON {"ch":true,"dhw":true,"setpoint":55,"heartbeat":1}
 
 #define HA_DISCOVERY_PREFIX "homeassistant"
-#define FIRMWARE_VERSION "1.1.0"
+#define FIRMWARE_VERSION "1.2.0"
 
 // Device model shown in Home Assistant and on the status page.
 // Set per board in platformio.ini (build_flags: -D GATEWAY_MODEL=...)
