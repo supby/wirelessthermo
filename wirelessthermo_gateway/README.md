@@ -201,7 +201,7 @@ A React single-page application embedded directly in firmware flash. Built with 
 | `chMaxSetpoint` | `75` | Max flow setpoint, °C |
 | `failsafeTimeoutMin` | `15` | Minutes without an HA command before the fail-safe (1–1440) |
 | `failsafeSetpoint` | `40` | Fail-safe flow setpoint, °C; `0` = CH off |
-| `bleEnabled` | `false` | BLE link to the wireless thermostat. When off, Bluetooth is never started and its memory is released |
+| `bleEnabled` | `false` | BLE link to the wireless thermostat. When off, Bluetooth is never started and its memory is released (free heap ~199 kB instead of ~65 kB). Note: while BLE scans for the thermostat, the Bluetooth library leaks about 4 kB/h, so the gateway restarts itself roughly every 10-15 h (see Health) |
 
 ### Developing the Web UI
 
