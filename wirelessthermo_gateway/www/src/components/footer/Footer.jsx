@@ -1,6 +1,8 @@
 import React from 'react';
 import './Footer.css';
 
+const REPO_URL = 'https://github.com/supby/wirelessthermo';
+
 function Footer({ darkMode }) {
   return (
     <footer className="footer">
@@ -17,13 +19,13 @@ function Footer({ darkMode }) {
         </div>
         
         <p className="footer-copyright">
-          © {new Date().getFullYear()} WirelessThermo Device
+          © {new Date().getFullYear()} WirelessThermo Gateway
         </p>
         
         <ul className="footer-links">
-          <li><a href="#help">Help</a></li>
-          <li><a href="#docs">Documentation</a></li>
-          <li><a href="#github">GitHub</a></li>
+          <li><a href={`${REPO_URL}/issues`} target="_blank" rel="noopener noreferrer">Help</a></li>
+          <li><a href={`${REPO_URL}/tree/main/wirelessthermo_gateway#readme`} target="_blank" rel="noopener noreferrer">Documentation</a></li>
+          <li><a href={REPO_URL} target="_blank" rel="noopener noreferrer">GitHub</a></li>
         </ul>
       </div>
     </footer>
