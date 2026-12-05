@@ -20,8 +20,16 @@ const mockData = {
     "chMaxSetpoint": 75,
     "failsafeTimeoutMin": 15,
     "failsafeSetpoint": 40,
-    "bleEnabled": false
+    "bleEnabled": false,
+    "updatePasswordSet": false
 };
+
+// Simulated firmware update state (the trial is shortened to 20 s here)
+let mockUpdatePassword = '';
+const mockOta = { partition: 'app0', pendingVerify: false };
+let bootTime = Date.now();
+let offlineUntil = 0;
+let trialUntil = 0;
 
 // Mock status data
 const mockStatus = {
@@ -33,7 +41,7 @@ const mockStatus = {
     "batteryLevel": 87,
     "lastReading": "2025-04-02T10:23:45Z",
     "wifiStrength": "Good",
-    "firmwareVersion": "1.2.0",
+    "firmwareVersion": "1.3.0",
     "wifiConnected": true,
     "apModeEnabled": false,
     "mqttConnected": true,
@@ -69,8 +77,17 @@ app.get('/api/config', (req, res) => {
 });
 
 app.get('/api/status', (req, res) => {
+  if (Date.now() < offlineUntil) {
+    req.socket.destroy();  // gateway restarting: no answer
+    return;
+  }
+  if (mockOta.pendingVerify && Date.now() > trialUntil) {
+    mockOta.pendingVerify = false;
+  }
   // Clone object to simulate changing data
   const statusData = {...mockStatus};
+  statusData.uptimeSeconds = Math.round((Date.now() - bootTime) / 1000);
+  statusData.ota = { ...mockOta, updatePasswordSet: mockData.updatePasswordSet };
   
   // Update with some random variations
   statusData.temperature = (Math.random() * 5 + 20).toFixed(1);
@@ -103,8 +120,20 @@ app.get('/api/status', (req, res) => {
 // Handle saving config
 app.post('/api/config', (req, res) => {
   try {
+    // Update password: first set is open, a change needs the current one
+    const { updatePassword, currentUpdatePassword, ...rest } = req.body;
+    if (updatePassword) {
+      if (updatePassword.length < 6) {
+        return res.status(400).json({ status: 'error', message: 'The update password must have at least 6 characters' });
+      }
+      if (mockData.updatePasswordSet && currentUpdatePassword !== mockUpdatePassword) {
+        return res.status(403).json({ status: 'error', message: 'Current update password is wrong' });
+      }
+      mockUpdatePassword = updatePassword;
+      mockData.updatePasswordSet = true;
+    }
     // Update mock data with the values from request body
-    Object.assign(mockData, req.body);
+    Object.assign(mockData, rest);
     
     // Log the updated config (for debugging purposes)
     console.log('Config updated:', mockData);
@@ -124,6 +153,31 @@ app.post('/api/config', (req, res) => {
       error: error.message
     });
   }
+});
+
+// Firmware upload: checks the password header, reads the body, then
+// simulates a restart into the other slot with a short trial
+app.post('/api/update', (req, res) => {
+  if (!mockData.updatePasswordSet) {
+    req.resume();
+    return res.status(400).json({ status: 'error', message: 'Set an update password in Settings first' });
+  }
+  if (req.get('X-Update-Password') !== mockUpdatePassword) {
+    req.resume();
+    return res.status(403).json({ status: 'error', message: 'Wrong update password' });
+  }
+  let bytes = 0;
+  req.on('data', (chunk) => { bytes += chunk.length; });
+  req.on('end', () => {
+    console.log(`Firmware upload: ${bytes} bytes`);
+    res.json({ status: 'success', message: 'Firmware updated, restarting' });
+    offlineUntil = Date.now() + 8000;
+    bootTime = offlineUntil;
+    trialUntil = offlineUntil + 20000;
+    mockOta.partition = mockOta.partition === 'app0' ? 'app1' : 'app0';
+    mockOta.pendingVerify = true;
+    mockStatus.firmwareVersion = '1.3.1';
+  });
 });
 
 // Variable to simulate server restarting

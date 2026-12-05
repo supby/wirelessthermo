@@ -11,6 +11,7 @@
 #include "ble.h"
 #include "boiler.h"
 #include "ha.h"
+#include "ota.h"
 #include <esp_bt.h>
 
 // MQTT publish interval for thermostat data
@@ -88,10 +89,13 @@ void setup() {
   initMQTT();
   
   setupRoutes();
+
+  initOta();
 }
 
 void loop() {
   handleHealthLoop();
+  handleOtaLoop();
   handleBoilerLoop();
   handleClient();
   handleMQTTLoop();

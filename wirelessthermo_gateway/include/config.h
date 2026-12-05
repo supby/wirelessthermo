@@ -2,10 +2,6 @@
 #define CONFIG_H
 
 #include <Arduino.h>
-#include <ArduinoJson.h>
-#include <SPIFFS.h>
-
-#define FLASH_FS SPIFFS
 
 #ifndef OT_IN_PIN_DEFAULT
 #define OT_IN_PIN_DEFAULT 8
@@ -38,11 +34,22 @@ struct Config {
     // BLE link to the wireless thermostat controller. Off by default: when
     // off, the Bluetooth stack is never started and its memory is freed.
     bool bleEnabled = false;
+
+    // SHA-256 (hex) of the firmware-update password; empty = not set yet.
+    // Never sent to the web UI.
+    String updatePasswordHash = "";
 };
 
 
+// Settings are stored in NVS (survive firmware updates). Settings from
+// older firmware (/config.json on SPIFFS) are imported on first boot.
 bool saveConfiguration(const Config &config);
 void initConfig();
 Config getCurrentConfig();
+
+// Firmware-update password
+String hashPassword(const String& password);
+bool hasUpdatePassword();
+bool checkUpdatePassword(const String& password);
 
 #endif
