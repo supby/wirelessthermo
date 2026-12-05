@@ -1,20 +1,21 @@
 #include "ble.h"
 #include "log.h"
-#include <BLEDevice.h>
-#include <BLEUtils.h>
-#include <BLEScan.h>
-#include <BLEAdvertisedDevice.h>
-#include <BLEClient.h>
+#include <NimBLEDevice.h>
 #include <ArduinoJson.h>
 
-// BLE state
-static BLEAddress* pServerAddress = NULL;
-static BLEClient* pClient = NULL;
-static BLERemoteCharacteristic* pRemoteCharacteristic = NULL;
+// BLE central (client) for the wireless thermostat controller, using the
+// NimBLE stack: much smaller in flash and RAM than the Arduino core's
+// Bluedroid-based BLE library, which also leaked ~4 kB/h while scanning.
 
-static bool doConnect = false;
-static bool connected = false;
-static bool scanning = false;
+// BLE state
+static NimBLEAddress serverAddress;
+static bool haveServerAddress = false;
+static NimBLEClient* pClient = nullptr;
+static NimBLERemoteCharacteristic* pRemoteCharacteristic = nullptr;
+
+static volatile bool doConnect = false;
+static volatile bool connected = false;
+static volatile bool scanning = false;
 static bool initialized = false;
 
 // Latest received thermostat data
@@ -22,11 +23,12 @@ static ThermostatData latestData = {0, 0, 0, 0, false, false};
 
 // Reconnection timing
 static unsigned long lastScanAttempt = 0;
-const unsigned long SCAN_INTERVAL = 10000;  // 10 seconds between scan attempts
+const unsigned long SCAN_INTERVAL = 10000;     // 10 s between scans
+const uint32_t SCAN_DURATION_S = 5;            // each scan runs 5 s
 
 // Notification callback - receives thermostat data from the controller
 static void notifyCallback(
-    BLERemoteCharacteristic* pBLERemoteCharacteristic,
+    NimBLERemoteCharacteristic* pBLERemoteCharacteristic,
     uint8_t* pData,
     size_t length,
     bool isNotify) {
@@ -57,57 +59,59 @@ static void notifyCallback(
 }
 
 // Scan callback - finds the thermostat BLE server
-class AdvertisedDeviceCallbacks : public BLEAdvertisedDeviceCallbacks {
-    void onResult(BLEAdvertisedDevice advertisedDevice) {
+class AdvertisedDeviceCallbacks : public NimBLEAdvertisedDeviceCallbacks {
+    void onResult(NimBLEAdvertisedDevice* advertisedDevice) override {
         // Check if the device advertises our thermostat service
-        if (advertisedDevice.haveServiceUUID() &&
-            advertisedDevice.isAdvertisingService(BLEUUID(BLE_SERVICE_UUID))) {
-
-            BLEDevice::getScan()->stop();
+        if (advertisedDevice->isAdvertisingService(NimBLEUUID(BLE_SERVICE_UUID))) {
+            NimBLEDevice::getScan()->stop();
             scanning = false;
 
-            if (pServerAddress != NULL) {
-                delete pServerAddress;
-            }
-            pServerAddress = new BLEAddress(advertisedDevice.getAddress());
+            serverAddress = advertisedDevice->getAddress();  // includes the address type
+            haveServerAddress = true;
             doConnect = true;
 
-            LOG_INFO_F("Found thermostat: %s", pServerAddress->toString().c_str());
+            LOG_INFO_F("Found thermostat: %s", serverAddress.toString().c_str());
         }
     }
 };
 
-// Client disconnect callback
-class ClientCallbacks : public BLEClientCallbacks {
-    void onConnect(BLEClient* pClient) {
+// Client connect/disconnect callbacks
+class ClientCallbacks : public NimBLEClientCallbacks {
+    void onConnect(NimBLEClient* client) override {
         LOG_INFO("BLE connected to thermostat");
     }
 
-    void onDisconnect(BLEClient* pClient) {
+    void onDisconnect(NimBLEClient* client) override {
         connected = false;
+        pRemoteCharacteristic = nullptr;
         LOG_WARNING("BLE disconnected from thermostat");
     }
 };
 
+// One instance each, reused for every scan/connection
+static AdvertisedDeviceCallbacks advertisedDeviceCallbacks;
+static ClientCallbacks clientCallbacks;
+
 // Connect to the thermostat BLE server
 static bool connectToServer() {
-    LOG_INFO_F("Connecting to thermostat at %s", pServerAddress->toString().c_str());
+    if (!haveServerAddress) return false;
+    LOG_INFO_F("Connecting to thermostat at %s", serverAddress.toString().c_str());
 
-    // Create client if needed
-    if (pClient == NULL) {
-        pClient = BLEDevice::createClient();
-        pClient->setClientCallbacks(new ClientCallbacks());
+    // Create the client once and reuse it
+    if (pClient == nullptr) {
+        pClient = NimBLEDevice::createClient();
+        pClient->setClientCallbacks(&clientCallbacks, false);
+        pClient->setConnectTimeout(5);  // seconds
     }
 
-    // Connect to the server
-    if (!pClient->connect(*pServerAddress)) {
+    if (!pClient->connect(serverAddress)) {
         LOG_ERROR("Failed to connect to thermostat");
         return false;
     }
     LOG_INFO("Connected to thermostat BLE server");
 
     // Obtain a reference to the service
-    BLERemoteService* pRemoteService = pClient->getService(BLEUUID(BLE_SERVICE_UUID));
+    NimBLERemoteService* pRemoteService = pClient->getService(NimBLEUUID(BLE_SERVICE_UUID));
     if (pRemoteService == nullptr) {
         LOG_ERROR("Failed to find thermostat service");
         pClient->disconnect();
@@ -116,7 +120,7 @@ static bool connectToServer() {
     LOG_INFO("Found thermostat service");
 
     // Obtain a reference to the characteristic
-    pRemoteCharacteristic = pRemoteService->getCharacteristic(BLEUUID(BLE_CHARACTERISTIC_UUID));
+    pRemoteCharacteristic = pRemoteService->getCharacteristic(NimBLEUUID(BLE_CHARACTERISTIC_UUID));
     if (pRemoteCharacteristic == nullptr) {
         LOG_ERROR("Failed to find thermostat characteristic");
         pClient->disconnect();
@@ -134,39 +138,47 @@ static bool connectToServer() {
 
     // Register for notifications
     if (pRemoteCharacteristic->canNotify()) {
-        pRemoteCharacteristic->registerForNotify(notifyCallback);
-        LOG_INFO("Registered for BLE notifications");
+        if (pRemoteCharacteristic->subscribe(true, notifyCallback)) {
+            LOG_INFO("Registered for BLE notifications");
+        } else {
+            LOG_WARNING("Failed to subscribe to BLE notifications");
+        }
     }
 
     connected = true;
     return true;
 }
 
-static void scanComplete(BLEScanResults results) {
+static void scanComplete(NimBLEScanResults results) {
     scanning = false;
-    BLEDevice::getScan()->clearResults();  // free memory
+    NimBLEDevice::getScan()->clearResults();  // free memory
 }
 
-// Start a BLE scan
+// Start a background BLE scan (returns immediately)
 static void startScan() {
     if (scanning) return;
 
-    LOG_INFO("Starting BLE scan for thermostat...");
-    BLEScan* pBLEScan = BLEDevice::getScan();
-    pBLEScan->setAdvertisedDeviceCallbacks(new AdvertisedDeviceCallbacks(), true);
-    pBLEScan->setInterval(1349);
-    pBLEScan->setWindow(449);
-    pBLEScan->setActiveScan(true);
+    LOG_DEBUG("Starting BLE scan for thermostat...");
     scanning = true;
-    // Background scan: the callback form returns immediately (the plain
-    // start(5) blocks the main loop - web server, OpenTherm - for 5 s)
-    pBLEScan->start(5, scanComplete, false);
+    if (!NimBLEDevice::getScan()->start(SCAN_DURATION_S, scanComplete, false)) {
+        scanning = false;
+        LOG_WARNING("BLE scan failed to start");
+    }
 }
 
 void initBLE() {
-    LOG_INFO("Initializing BLE Client...");
+    LOG_INFO("Initializing BLE Client (NimBLE)...");
 
-    BLEDevice::init(BLE_DEVICE_NAME);
+    NimBLEDevice::init(BLE_DEVICE_NAME);
+
+    // Configure the scan once
+    NimBLEScan* pBLEScan = NimBLEDevice::getScan();
+    pBLEScan->setAdvertisedDeviceCallbacks(&advertisedDeviceCallbacks, false);
+    pBLEScan->setInterval(1349);
+    pBLEScan->setWindow(449);
+    pBLEScan->setActiveScan(true);
+    pBLEScan->setMaxResults(0);  // don't store results: the callback handles each device
+
     initialized = true;
 
     // Start initial scan
@@ -184,12 +196,12 @@ void handleBLELoop() {
 
     // If we found the server, try to connect
     if (doConnect) {
+        doConnect = false;
         if (connectToServer()) {
             LOG_INFO("Successfully connected to thermostat via BLE");
         } else {
             LOG_WARNING("Failed to connect to thermostat, will retry...");
         }
-        doConnect = false;
     }
 
     // If disconnected, periodically scan for the thermostat
@@ -237,6 +249,5 @@ bool sendBLECommand(const char* json) {
     }
 
     LOG_INFO_F("Sending BLE command: %s", json);
-    pRemoteCharacteristic->writeValue((uint8_t*)json, strlen(json));
-    return true;
+    return pRemoteCharacteristic->writeValue((uint8_t*)json, strlen(json));
 }

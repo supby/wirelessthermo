@@ -1,6 +1,6 @@
 const express = require('express');
 const app = express();
-const port = 3000;
+const port = process.env.MOCK_PORT || 3100;
 
 // Parse JSON bodies
 app.use(express.json());
@@ -19,7 +19,8 @@ const mockData = {
     "otOutPin": 10,
     "chMaxSetpoint": 75,
     "failsafeTimeoutMin": 15,
-    "failsafeSetpoint": 40
+    "failsafeSetpoint": 40,
+    "bleEnabled": false
 };
 
 // Mock status data
@@ -36,6 +37,7 @@ const mockStatus = {
     "wifiConnected": true,
     "apModeEnabled": false,
     "mqttConnected": true,
+    "bleEnabled": true,
     "bleConnected": true,
     "boiler": {
         "otOnline": true,

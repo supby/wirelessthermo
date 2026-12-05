@@ -1,3 +1,4 @@
+#include "health.h"
 #include "webserver.h"
 #include "config.h"
 #include "log.h"
@@ -30,6 +31,7 @@ void handleConfigGet() {
     doc["chMaxSetpoint"] = config.chMaxSetpoint;
     doc["failsafeTimeoutMin"] = config.failsafeTimeoutMin;
     doc["failsafeSetpoint"] = config.failsafeSetpoint;
+    doc["bleEnabled"] = config.bleEnabled;
     
     String response;
     serializeJson(doc, response);
@@ -103,6 +105,9 @@ void handleConfigPost() {
     if (doc.containsKey("failsafeSetpoint")) {
       config.failsafeSetpoint = doc["failsafeSetpoint"].as<float>();
     }
+    if (doc.containsKey("bleEnabled")) {
+      config.bleEnabled = doc["bleEnabled"].as<bool>();
+    }
 
     // Enable MQTT if we have a server configured
     config.mqttEnabled = !config.mqttServer.isEmpty();
@@ -145,14 +150,15 @@ void setupRoutes() {
 
 
 void handleStatusGet() {
-  StaticJsonDocument<1024> doc;
+  StaticJsonDocument<1536> doc;
   
   // Device information
   doc["deviceName"] = "WirelessThermo-01"; // TODO: Make configurable
   doc["ipAddress"] = WiFi.localIP().toString();
   
   // Format uptime in a readable format
-  unsigned long uptime = millis() / 1000;
+  HealthInfo health = getHealth();
+  unsigned long uptime = health.uptimeSeconds;
   unsigned long days = uptime / (24 * 3600);
   uptime %= (24 * 3600);
   unsigned long hours = uptime / 3600;
@@ -168,9 +174,16 @@ void handleStatusGet() {
     uptimeStr = String(minutes) + " minutes";
   }
   doc["uptime"] = uptimeStr;
+  doc["uptimeSeconds"] = health.uptimeSeconds;
+  doc["resetReason"] = health.resetReason;
+  JsonObject heap = doc.createNestedObject("heap");
+  heap["free"] = health.freeHeap;
+  heap["minFree"] = health.minFreeHeap;
+  heap["largestBlock"] = health.largestBlock;
   
   // Room readings from the controller (BLE)
   ThermostatData room = getBLEData();
+  doc["bleEnabled"] = getCurrentConfig().bleEnabled;
   doc["bleConnected"] = isBLEConnected();
   if (room.valid) {
     doc["temperature"] = room.currentTemp;
@@ -179,7 +192,6 @@ void handleStatusGet() {
     doc["temperature"] = nullptr;
     doc["humidity"] = nullptr;
   }
-  doc["lastReading"] = millis(); // Current timestamp
   
   // WiFi information
   doc["wifiConnected"] = WiFi.isConnected();

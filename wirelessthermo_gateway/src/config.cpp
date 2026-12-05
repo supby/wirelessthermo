@@ -44,6 +44,7 @@ bool loadConfiguration() {
     config.chMaxSetpoint = doc["chMaxSetpoint"] | 75.0f;
     config.failsafeTimeoutMin = doc["failsafeTimeoutMin"] | 15;
     config.failsafeSetpoint = doc["failsafeSetpoint"] | 40.0f;
+    config.bleEnabled = doc["bleEnabled"] | false;
 
     LOG_INFO("Configuration loaded successfully");
     LOG_INFO_F("wifiSsid: %s", config.wifiSsid.c_str());
@@ -54,6 +55,7 @@ bool loadConfiguration() {
     LOG_INFO_F("OpenTherm pins: in=%d out=%d", config.otInPin, config.otOutPin);
     LOG_INFO_F("chMaxSetpoint: %.1f, failsafe: %d min -> %.1f C", config.chMaxSetpoint,
                config.failsafeTimeoutMin, config.failsafeSetpoint);
+    LOG_INFO_F("bleEnabled: %s", config.bleEnabled ? "true" : "false");
 
     return true;
   }
@@ -83,6 +85,7 @@ bool loadConfiguration() {
     doc["chMaxSetpoint"] = newConfig.chMaxSetpoint;
     doc["failsafeTimeoutMin"] = newConfig.failsafeTimeoutMin;
     doc["failsafeSetpoint"] = newConfig.failsafeSetpoint;
+    doc["bleEnabled"] = newConfig.bleEnabled;
     
     // Serialize JSON to file
     if (serializeJson(doc, configFile) == 0) {

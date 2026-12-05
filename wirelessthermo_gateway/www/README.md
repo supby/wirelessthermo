@@ -57,7 +57,7 @@ npm start
 
 This starts two processes concurrently:
 1. **Webpack dev server** on `http://localhost:8080` — serves the React app with hot reload
-2. **Mock API server** on `http://localhost:3000` — simulates ESP32 API responses
+2. **Mock API server** on `http://localhost:3100` (override with `MOCK_PORT`) — simulates ESP32 API responses
 
 The dev server proxies all `/api/*` requests to the mock server, so the app behaves as if connected to a real device.
 
