@@ -10,7 +10,7 @@ It is also an **OpenTherm master**: through an OpenTherm adapter it controls the
 |-----------|---------|
 | MCU | ESP32 dev board with ESP32-WROOM-32U (external antenna, **recommended**), or ESP32-C3 (Lolin C3 Mini) |
 | Display | SSD1306 OLED, 128×64 pixels (I2C, 3.3 V), optional |
-| Flash Storage | SPIFFS for persistent configuration |
+| Flash | 4 MB: two 1.875 MB app slots (firmware update over WiFi with rollback), settings in NVS |
 | OpenTherm adapter | Ihor Melnyk / DIYLESS style master adapter (opto-isolated) |
 
 ### Boards
@@ -72,7 +72,8 @@ The OpenTherm adapter here is an Ihor Melnyk / DIYLESS master shield in D1-mini 
 | WiFi | wifi.cpp/h | Connects to configured AP; falls back to its own Access Point |
 | MQTT | mqtt.cpp/h | Pub/sub client with auto-reconnect; subscribes to command topic |
 | Web Server | webserver.cpp/h | HTTP server on port 80; serves React SPA and REST API |
-| Config | config.cpp/h | SPIFFS-backed JSON configuration (WiFi creds, MQTT settings) |
+| Config | config.cpp/h | Settings in NVS (WiFi creds, MQTT, OpenTherm, update password hash); one-time import of the old SPIFFS `/config.json` |
+| OTA | ota.cpp/h | Firmware upload from the web UI, trial run and automatic rollback |
 | Display | display.cpp/h | OLED status showing WiFi/AP state, MQTT status, IP address, boiler |
 | Boiler | boiler.cpp/h | OpenTherm master (ihormelnyk/OpenTherm), fail-safe |
 | Home Assistant | ha.cpp/h | MQTT Discovery, boiler state publishing, command handling |
@@ -189,9 +190,12 @@ A React single-page application embedded directly in firmware flash. Built with 
 |----------|--------|-------------|
 | `/api/config` | GET | Retrieve current configuration |
 | `/api/config` | POST | Save new configuration (triggers device restart) |
-| `/api/status` | GET | Device status, room readings, connectivity info, `boiler` object, `heap` (`free`, `minFree`, `largestBlock`), `uptimeSeconds`, `resetReason` |
+| `/api/status` | GET | Device status, room readings, connectivity info, `boiler` object, `heap` (`free`, `minFree`, `largestBlock`), `uptimeSeconds`, `resetReason`, `ota` (`partition`, `pendingVerify`, `updatePasswordSet`) |
+| `/api/update` | POST | Firmware upload (multipart, `X-Update-Password` header). See [Firmware update](#firmware-update-ota) |
 
-### Configuration keys (`/config.json` on SPIFFS)
+### Configuration keys (NVS, namespace `wtcfg`)
+
+Names below are the JSON fields of `/api/config`; the NVS keys are shortened to 15 characters.
 
 | Key | Default | Meaning |
 |-----|---------|---------|
@@ -202,6 +206,7 @@ A React single-page application embedded directly in firmware flash. Built with 
 | `failsafeTimeoutMin` | `15` | Minutes without an HA command before the fail-safe (1–1440) |
 | `failsafeSetpoint` | `40` | Fail-safe flow setpoint, °C; `0` = CH off |
 | `bleEnabled` | `false` | BLE link to the wireless thermostat. When off, Bluetooth is never started and its memory is released (free heap ~191 kB; with BLE on ~130 kB). BLE uses the NimBLE stack: the Arduino core's Bluedroid library it replaced leaked ~4 kB/h while scanning |
+| `updatePassword` | not set | Firmware update password (at least 6 characters). Write-only: stored as a SHA-256 hash, `/api/config` returns only `updatePasswordSet`. Changing it needs `currentUpdatePassword` |
 
 ### Developing the Web UI
 
@@ -260,6 +265,39 @@ pio run -e esp32dev -t upload          # or -e lolin_c3_mini
 pio device monitor -b 115200   # ESP32: /dev/ttyUSB0, C3: /dev/ttyACM0
 ```
 
+## Firmware update (OTA)
+
+New firmware is uploaded from the web UI: **Settings → Firmware update**.
+
+1. Set a **firmware update password** in Settings and save (once). Without it, uploads are refused.
+2. Build: `pio run -e esp32dev` (or `-e lolin_c3_mini`), giving `.pio/build/<board>/firmware.bin`.
+3. In Settings → Firmware update, choose the `.bin`, type the update password, click **Upload and install**.
+
+The gateway checks the image (ESP32 image header, right chip), writes it to the spare flash slot and restarts into it. Boiler control pauses for about 30 s. The page follows the restart and the trial below.
+
+**Trial and rollback.** The new firmware starts on trial. It is kept once it has run 2 minutes with the home WiFi connected (MQTT is not required, the fallback AP does not count). If it crashes or hangs (watchdog) before that, or has no WiFi after 3 minutes, the bootloader goes back to the previous firmware by itself. While a trial is running, new uploads are refused.
+
+From the command line:
+
+```bash
+curl -H "Expect:" -H "X-Update-Password: <password>" -F "firmware=@.pio/build/esp32dev/firmware.bin" http://<gateway-ip>/api/update
+```
+
+(`-H "Expect:"` is needed: the ESP32 web server does not answer curl's `Expect: 100-continue`.)
+
+**Flash layout change (from firmware 1.2 and older).** Older firmware used a single 3 MB app partition (`huge_app.csv`) and kept settings in SPIFFS. Firmware 1.3 uses two app slots (`min_spiffs.csv`) and NVS, so the first update must be over USB, in two steps to keep the settings:
+
+1. Flash the new firmware once with the old layout (`board_build.partitions = huge_app.csv`): it imports `/config.json` into NVS on boot.
+2. Flash again with the default `min_spiffs.csv`. NVS sits at the same address in both layouts, so the settings stay.
+
+If you skip step 1, the gateway starts with defaults: set it up again through its AP.
+
+**Test builds.** `FIRMWARE_VERSION` can be overridden to tell builds apart, and `OTA_TEST_CRASH_AFTER_MS` makes the firmware abort after that time, to try the rollback:
+
+```bash
+PLATFORMIO_BUILD_FLAGS='-DFIRMWARE_VERSION=\"1.3.1-test\" -DOTA_TEST_CRASH_AFTER_MS=20000' pio run -e esp32dev
+```
+
 ## Dependencies
 
 | Library | Version | Purpose |
@@ -285,23 +323,25 @@ wirelessthermo_gateway/
 ├── include/
 │   ├── ble.h         # BLE client to the controller
 │   ├── boiler.h      # OpenTherm boiler state and commands
-│   ├── config.h      # Configuration struct and SPIFFS interface
+│   ├── config.h      # Configuration struct and NVS interface
 │   ├── display.h     # OLED display state and functions
 │   ├── ha.h          # Home Assistant MQTT discovery/topics
 │   ├── health.h      # Heap/uptime/reset-reason monitoring
 │   ├── log.h         # Logging macros
 │   ├── mqtt.h        # MQTT config struct and functions
+│   ├── ota.h         # Firmware update over WiFi
 │   ├── webserver.h   # HTTP route setup and handlers
 │   └── wifi.h        # WiFi connection management
 ├── src/
 │   ├── main.cpp      # Entry point — init sequence and main loop
 │   ├── ble.cpp       # BLE client (controller data)
 │   ├── boiler.cpp    # OpenTherm master loop + fail-safe
-│   ├── config.cpp    # SPIFFS config load/save (JSON)
+│   ├── config.cpp    # NVS settings load/save, SPIFFS import, password hash
 │   ├── display.cpp   # SSD1306 OLED rendering
 │   ├── ha.cpp        # HA discovery, boiler state, MQTT commands
 │   ├── health.cpp    # Heap checks, low-memory restart
 │   ├── mqtt.cpp      # MQTT connect/publish/subscribe logic
+│   ├── ota.cpp       # /api/update, trial run, rollback
 │   ├── webserver.cpp # HTTP routes and REST API handlers
 │   └── wifi.cpp      # WiFi STA connection + AP fallback
 ├── www/              # React web interface
