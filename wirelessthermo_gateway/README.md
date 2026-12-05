@@ -201,7 +201,7 @@ A React single-page application embedded directly in firmware flash. Built with 
 | `chMaxSetpoint` | `75` | Max flow setpoint, °C |
 | `failsafeTimeoutMin` | `15` | Minutes without an HA command before the fail-safe (1–1440) |
 | `failsafeSetpoint` | `40` | Fail-safe flow setpoint, °C; `0` = CH off |
-| `bleEnabled` | `false` | BLE link to the wireless thermostat. When off, Bluetooth is never started and its memory is released (free heap ~199 kB instead of ~65 kB). Note: while BLE scans for the thermostat, the Bluetooth library leaks about 4 kB/h, so the gateway restarts itself roughly every 10-15 h (see Health) |
+| `bleEnabled` | `false` | BLE link to the wireless thermostat. When off, Bluetooth is never started and its memory is released (free heap ~191 kB; with BLE on ~130 kB). BLE uses the NimBLE stack: the Arduino core's Bluedroid library it replaced leaked ~4 kB/h while scanning |
 
 ### Developing the Web UI
 
@@ -268,6 +268,7 @@ pio device monitor -b 115200   # ESP32: /dev/ttyUSB0, C3: /dev/ttyACM0
 | Adafruit SSD1306 | ^2.5.13 | OLED display driver |
 | PubSubClient | ^2.8 | MQTT client |
 | OpenTherm Library (ihormelnyk) | ^1.1.5 | OpenTherm master protocol |
+| NimBLE-Arduino | ~1.4.3 | BLE client to the thermostat controller (1.4.x matches arduino-esp32 2.0.x) |
 
 ### Web UI (www/)
 
