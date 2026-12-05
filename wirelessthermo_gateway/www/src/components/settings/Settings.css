@@ -144,3 +144,48 @@
     margin-bottom: 0.8rem;
   }
 }
+.form-hint {
+  font-size: 0.85rem;
+  color: #666;
+  margin: 0.25rem 0 0.75rem;
+}
+
+.dark-mode .form-hint {
+  color: #aaa;
+}
+
+.firmware-update {
+  margin-top: 1.5rem;
+}
+
+.firmware-current {
+  margin: 0 0 0.75rem;
+}
+
+.upload-progress {
+  position: relative;
+  height: 1.4rem;
+  background: #e5e7eb;
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 0.75rem;
+}
+
+.upload-progress-bar {
+  height: 100%;
+  background: #3b82f6;
+  transition: width 0.2s;
+}
+
+.upload-progress span {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  font-size: 0.8rem;
+  line-height: 1.4rem;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

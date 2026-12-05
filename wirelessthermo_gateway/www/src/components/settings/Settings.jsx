@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './Settings.css';
+import FirmwareUpdate from './FirmwareUpdate';
 
 function Settings() {
   const [config, setConfig] = useState(null);
@@ -8,6 +9,9 @@ function Settings() {
   const [success, setSuccess] = useState(false);
   const [successMsg, setSuccessMsg] = useState('');
   const [restarting, setRestarting] = useState(false);
+  const [saveError, setSaveError] = useState(null);
+  // Firmware-update password (never loaded from the gateway, only sent)
+  const [updatePw, setUpdatePw] = useState({ current: '', next: '' });
 
   useEffect(() => {
     const fetchData = async () => {
@@ -48,7 +52,14 @@ function Settings() {
   const onSave = async () => {
     setSuccess(false);
     setRestarting(false);
-    setError(null);
+    setSaveError(null);
+
+    // Only send the update password when a new one was typed
+    const { updatePasswordSet, ...payload } = config;
+    if (updatePw.next) {
+      payload.updatePassword = updatePw.next;
+      if (updatePasswordSet) payload.currentUpdatePassword = updatePw.current;
+    }
     
     try {
       const response = await fetch('/api/config', {
@@ -56,11 +67,12 @@ function Settings() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(config),
+        body: JSON.stringify(payload),
       });
       
       if (!response.ok) {
-        throw new Error('Failed to save config');
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.message || 'Failed to save config');
       }
       
       // Parse the response to get the message
@@ -103,7 +115,7 @@ function Settings() {
         setSuccessMsg('Settings saved successfully!');
       }
     } catch (error) {
-      setError('Error saving config: ' + error.message);
+      setSaveError('Error saving config: ' + error.message);
     }
   }
 
@@ -114,7 +126,7 @@ function Settings() {
       {restarting && <div className="restarting-indicator">
         <div className="spinner"></div>
       </div>}
-      {error && <div className="error-message">{error}</div>}
+      {saveError && <div className="error-message">{saveError}</div>}
       {config && (
         <form className="settings-form">
           <div className="form-section">
@@ -258,9 +270,30 @@ function Settings() {
               <label htmlFor="bleEnabled">Enable BLE link to the wireless thermostat</label>
             </div>
           </div>
+          <div className="form-section">
+            <h3>Firmware update password</h3>
+            <p className="form-hint">
+              {config.updatePasswordSet
+                ? 'A password is set. To change it, enter the current one and a new one.'
+                : 'Not set yet: firmware updates are disabled until you set one (at least 6 characters).'}
+            </p>
+            {config.updatePasswordSet && (
+              <div className="form-group">
+                <label htmlFor="currentUpdatePassword">Current update password:</label>
+                <input type="password" id="currentUpdatePassword" value={updatePw.current} autoComplete="current-password"
+                  onChange={(e) => setUpdatePw({ ...updatePw, current: e.target.value })} className="form-control" />
+              </div>
+            )}
+            <div className="form-group">
+              <label htmlFor="newUpdatePassword">{config.updatePasswordSet ? 'New update password:' : 'Update password:'}</label>
+              <input type="password" id="newUpdatePassword" value={updatePw.next} autoComplete="new-password"
+                onChange={(e) => setUpdatePw({ ...updatePw, next: e.target.value })} className="form-control" />
+            </div>
+          </div>
           <button type="button" onClick={onSave}>Save Settings</button>
         </form>
       )}
+      {config && <FirmwareUpdate />}
     </div>
   );
 }

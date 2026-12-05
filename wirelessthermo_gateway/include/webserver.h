@@ -4,6 +4,7 @@
 
 
 void handleClient();
+WebServer& getWebServer();
 void setupRoutes();
 void handleStatusGet();
 

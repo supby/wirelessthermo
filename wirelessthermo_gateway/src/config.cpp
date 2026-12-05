@@ -1,52 +1,22 @@
 #include "config.h"
 #include "log.h"
+#include <Preferences.h>
+#include <SPIFFS.h>
+#include <ArduinoJson.h>
+#include <mbedtls/sha256.h>
 
-const char* CONFIG_FILE = "/config.json";
+// Settings live in NVS (namespace "wtcfg"). The NVS partition sits at the
+// same place in every partition layout, so settings survive firmware
+// updates and partition-table changes. Older firmware kept them in
+// /config.json on SPIFFS: that file is imported once, on first boot.
 
-Config config;
+static const char* NVS_NAMESPACE = "wtcfg";
+static const uint8_t SCHEMA_VERSION = 1;
+static const char* LEGACY_CONFIG_FILE = "/config.json";
 
-bool loadConfiguration() {
-    if (!FLASH_FS.exists(CONFIG_FILE)) {
-      LOG_WARNING("Config file doesn't exist. Using defaults.");
-      return false;
-    }
-    
-    File configFile = FLASH_FS.open(CONFIG_FILE, "r");
-    if (!configFile) {
-      LOG_WARNING("Failed to open config file for reading. Using defaults.");
-      return false;
-    }
-  
-    // Allocate a JsonDocument
-    StaticJsonDocument<1024> doc;
-    
-    // Parse JSON
-    DeserializationError error = deserializeJson(doc, configFile);
-    configFile.close();
-    
-    if (error) {
-      LOG_WARNING("Failed to parse config file: ");
-      LOG_PRINTLN(error.c_str());
-      return false;
-    }
-  
-    // Get the values from the JSON document
-    config.wifiSsid = doc["wifiSsid"] | "";
-    config.wifiPassword = doc["wifiPassword"] | "";
-    config.mqttServer = doc["mqttServer"] | "";
-    config.mqttPort = doc["mqttPort"] | 1883;
-    config.mqttUsername = doc["mqttUsername"] | "";
-    config.mqttPassword = doc["mqttPassword"] | "";
-    config.mqttTopicPrefix = doc["mqttTopicPrefix"] | "wirelessthermo";
-    config.mqttEnabled = doc["mqttEnabled"] | false;
-    config.otInPin = doc["otInPin"] | OT_IN_PIN_DEFAULT;
-    config.otOutPin = doc["otOutPin"] | OT_OUT_PIN_DEFAULT;
-    config.chMaxSetpoint = doc["chMaxSetpoint"] | 75.0f;
-    config.failsafeTimeoutMin = doc["failsafeTimeoutMin"] | 15;
-    config.failsafeSetpoint = doc["failsafeSetpoint"] | 40.0f;
-    config.bleEnabled = doc["bleEnabled"] | false;
+static Config config;
 
-    LOG_INFO("Configuration loaded successfully");
+static void logConfig() {
     LOG_INFO_F("wifiSsid: %s", config.wifiSsid.c_str());
     LOG_INFO_F("mqttServer: %s:%d (enabled: %s)", config.mqttServer.c_str(), config.mqttPort,
                config.mqttEnabled ? "true" : "false");
@@ -55,61 +25,150 @@ bool loadConfiguration() {
     LOG_INFO_F("OpenTherm pins: in=%d out=%d", config.otInPin, config.otOutPin);
     LOG_INFO_F("chMaxSetpoint: %.1f, failsafe: %d min -> %.1f C", config.chMaxSetpoint,
                config.failsafeTimeoutMin, config.failsafeSetpoint);
-    LOG_INFO_F("bleEnabled: %s", config.bleEnabled ? "true" : "false");
+    LOG_INFO_F("bleEnabled: %s, update password %s", config.bleEnabled ? "true" : "false",
+               config.updatePasswordHash.isEmpty() ? "not set" : "set");
+}
 
-    return true;
-  }
-
-  bool saveConfiguration(const Config &newConfig) {
-    // Open file for writing
-    File configFile = FLASH_FS.open(CONFIG_FILE, "w");
-    if (!configFile) {
-      LOG_WARNING("Failed to open config file for writing");
-      return false;
+// NVS keys are limited to 15 characters
+static bool loadFromNVS() {
+    Preferences prefs;
+    if (!prefs.begin(NVS_NAMESPACE, true)) {
+        return false;  // namespace doesn't exist yet
     }
-  
-    // Allocate a JsonDocument
-    StaticJsonDocument<1024> doc;
-    
-    // Set values
-    doc["wifiSsid"] = newConfig.wifiSsid;
-    doc["wifiPassword"] = newConfig.wifiPassword;
-    doc["mqttServer"] = newConfig.mqttServer;
-    doc["mqttPort"] = newConfig.mqttPort;
-    doc["mqttUsername"] = newConfig.mqttUsername;
-    doc["mqttPassword"] = newConfig.mqttPassword;
-    doc["mqttTopicPrefix"] = newConfig.mqttTopicPrefix;
-    doc["mqttEnabled"] = newConfig.mqttEnabled;
-    doc["otInPin"] = newConfig.otInPin;
-    doc["otOutPin"] = newConfig.otOutPin;
-    doc["chMaxSetpoint"] = newConfig.chMaxSetpoint;
-    doc["failsafeTimeoutMin"] = newConfig.failsafeTimeoutMin;
-    doc["failsafeSetpoint"] = newConfig.failsafeSetpoint;
-    doc["bleEnabled"] = newConfig.bleEnabled;
-    
-    // Serialize JSON to file
-    if (serializeJson(doc, configFile) == 0) {
-      LOG_WARNING("Failed to write to config file");
-      configFile.close();
-      return false;
+    if (prefs.getUChar("schema", 0) == 0) {
+        prefs.end();
+        return false;
     }
-    
-    configFile.close();
-    LOG_INFO("Configuration saved successfully");
+    Config d;  // defaults
+    config.wifiSsid = prefs.getString("wifiSsid", d.wifiSsid);
+    config.wifiPassword = prefs.getString("wifiPass", d.wifiPassword);
+    config.mqttServer = prefs.getString("mqttServer", d.mqttServer);
+    config.mqttPort = prefs.getInt("mqttPort", d.mqttPort);
+    config.mqttUsername = prefs.getString("mqttUser", d.mqttUsername);
+    config.mqttPassword = prefs.getString("mqttPass", d.mqttPassword);
+    config.mqttTopicPrefix = prefs.getString("mqttPrefix", d.mqttTopicPrefix);
+    config.mqttEnabled = prefs.getBool("mqttEnabled", d.mqttEnabled);
+    config.otInPin = prefs.getInt("otInPin", d.otInPin);
+    config.otOutPin = prefs.getInt("otOutPin", d.otOutPin);
+    config.chMaxSetpoint = prefs.getFloat("chMaxSp", d.chMaxSetpoint);
+    config.failsafeTimeoutMin = prefs.getInt("fsTimeoutMin", d.failsafeTimeoutMin);
+    config.failsafeSetpoint = prefs.getFloat("fsSetpoint", d.failsafeSetpoint);
+    config.bleEnabled = prefs.getBool("bleEnabled", d.bleEnabled);
+    config.updatePasswordHash = prefs.getString("updPassHash", d.updatePasswordHash);
+    prefs.end();
     return true;
-  }
+}
 
-  Config getCurrentConfig() {
+bool saveConfiguration(const Config &c) {
+    Preferences prefs;
+    if (!prefs.begin(NVS_NAMESPACE, false)) {
+        LOG_ERROR("Failed to open NVS for writing");
+        return false;
+    }
+    bool ok = true;
+    // putString returns 0 for an empty string, so only check the numbers
+    prefs.putString("wifiSsid", c.wifiSsid);
+    prefs.putString("wifiPass", c.wifiPassword);
+    prefs.putString("mqttServer", c.mqttServer);
+    ok &= prefs.putInt("mqttPort", c.mqttPort) > 0;
+    prefs.putString("mqttUser", c.mqttUsername);
+    prefs.putString("mqttPass", c.mqttPassword);
+    prefs.putString("mqttPrefix", c.mqttTopicPrefix);
+    ok &= prefs.putBool("mqttEnabled", c.mqttEnabled) > 0;
+    ok &= prefs.putInt("otInPin", c.otInPin) > 0;
+    ok &= prefs.putInt("otOutPin", c.otOutPin) > 0;
+    ok &= prefs.putFloat("chMaxSp", c.chMaxSetpoint) > 0;
+    ok &= prefs.putInt("fsTimeoutMin", c.failsafeTimeoutMin) > 0;
+    ok &= prefs.putFloat("fsSetpoint", c.failsafeSetpoint) > 0;
+    ok &= prefs.putBool("bleEnabled", c.bleEnabled) > 0;
+    prefs.putString("updPassHash", c.updatePasswordHash);
+    ok &= prefs.putUChar("schema", SCHEMA_VERSION) > 0;
+    prefs.end();
+
+    if (!ok) {
+        LOG_ERROR("Failed to write configuration to NVS");
+        return false;
+    }
+    config = c;
+    LOG_INFO("Configuration saved");
+    return true;
+}
+
+// One-time import of /config.json written by older firmware
+static bool migrateFromSPIFFS() {
+    if (!SPIFFS.begin(false)) {  // never format: just look
+        return false;
+    }
+    bool migrated = false;
+    if (SPIFFS.exists(LEGACY_CONFIG_FILE)) {
+        File f = SPIFFS.open(LEGACY_CONFIG_FILE, "r");
+        StaticJsonDocument<1024> doc;
+        DeserializationError error = f ? deserializeJson(doc, f) : DeserializationError::InvalidInput;
+        if (f) f.close();
+        if (error) {
+            LOG_WARNING_F("Old config.json unreadable (%s), not migrated", error.c_str());
+        } else {
+            Config c;  // defaults
+            c.wifiSsid = doc["wifiSsid"] | "";
+            c.wifiPassword = doc["wifiPassword"] | "";
+            c.mqttServer = doc["mqttServer"] | "";
+            c.mqttPort = doc["mqttPort"] | 1883;
+            c.mqttUsername = doc["mqttUsername"] | "";
+            c.mqttPassword = doc["mqttPassword"] | "";
+            c.mqttTopicPrefix = doc["mqttTopicPrefix"] | "wirelessthermo";
+            c.mqttEnabled = doc["mqttEnabled"] | false;
+            c.otInPin = doc["otInPin"] | OT_IN_PIN_DEFAULT;
+            c.otOutPin = doc["otOutPin"] | OT_OUT_PIN_DEFAULT;
+            c.chMaxSetpoint = doc["chMaxSetpoint"] | 75.0f;
+            c.failsafeTimeoutMin = doc["failsafeTimeoutMin"] | 15;
+            c.failsafeSetpoint = doc["failsafeSetpoint"] | 40.0f;
+            c.bleEnabled = doc["bleEnabled"] | false;
+            if (saveConfiguration(c)) {
+                LOG_INFO("Migrated settings from SPIFFS config.json to NVS");
+                migrated = true;
+            }
+        }
+    }
+    SPIFFS.end();
+    return migrated;
+}
+
+Config getCurrentConfig() {
     return config;
-  }
+}
 
-  void initConfig() {
-    // Initialize filesystem
-    if (!FLASH_FS.begin(true)) {
-      LOG_ERROR("Failed to mount file system");
+void initConfig() {
+    if (loadFromNVS()) {
+        LOG_INFO("Configuration loaded from NVS");
+    } else if (migrateFromSPIFFS()) {
+        // config already set by saveConfiguration()
     } else {
-      LOG_INFO("File system mounted successfully");
-      // Load saved configuration
-      loadConfiguration();
+        LOG_WARNING("No saved configuration, using defaults");
     }
-  }
+    logConfig();
+}
+
+// ---- Update password --------------------------------------------------------
+
+String hashPassword(const String& password) {
+    unsigned char digest[32];
+    mbedtls_sha256_ret((const unsigned char*)password.c_str(), password.length(), digest, 0);
+    char hex[65];
+    for (int i = 0; i < 32; i++) sprintf(hex + i * 2, "%02x", digest[i]);
+    hex[64] = '\0';
+    return String(hex);
+}
+
+bool hasUpdatePassword() {
+    return !config.updatePasswordHash.isEmpty();
+}
+
+bool checkUpdatePassword(const String& password) {
+    if (!hasUpdatePassword() || password.isEmpty()) return false;
+    String h = hashPassword(password);
+    // constant-time compare
+    if (h.length() != config.updatePasswordHash.length()) return false;
+    uint8_t diff = 0;
+    for (size_t i = 0; i < h.length(); i++) diff |= h[i] ^ config.updatePasswordHash[i];
+    return diff == 0;
+}

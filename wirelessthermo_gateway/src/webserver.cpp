@@ -6,12 +6,17 @@
 #include "boiler.h"
 #include "ble.h"
 #include "ha.h"
+#include "ota.h"
 #include <WiFi.h>
 
 extern const uint8_t index_html_data[] asm("_binary_www_dist_embed_html_start");
 extern const uint8_t index_html_data_end[] asm("_binary_www_dist_embed_html_end");
 
 WebServer server(80);
+
+WebServer& getWebServer() {
+  return server;
+}
 
 void handleConfigGet() {
     Config config = getCurrentConfig();
@@ -32,6 +37,7 @@ void handleConfigGet() {
     doc["failsafeTimeoutMin"] = config.failsafeTimeoutMin;
     doc["failsafeSetpoint"] = config.failsafeSetpoint;
     doc["bleEnabled"] = config.bleEnabled;
+    doc["updatePasswordSet"] = hasUpdatePassword();  // the password itself is never sent
     
     String response;
     serializeJson(doc, response);
@@ -109,6 +115,23 @@ void handleConfigPost() {
       config.bleEnabled = doc["bleEnabled"].as<bool>();
     }
 
+    // Firmware-update password: setting it the first time is open, changing
+    // it needs the current one
+    String newUpdatePassword = doc["updatePassword"] | "";
+    if (!newUpdatePassword.isEmpty()) {
+      if (newUpdatePassword.length() < 6) {
+        server.send(400, "application/json", "{\"status\":\"error\",\"message\":\"The update password must have at least 6 characters\"}");
+        return;
+      }
+      if (hasUpdatePassword() && !checkUpdatePassword(doc["currentUpdatePassword"] | "")) {
+        LOG_WARNING("Update password change rejected: wrong current password");
+        server.send(403, "application/json", "{\"status\":\"error\",\"message\":\"Current update password is wrong\"}");
+        return;
+      }
+      config.updatePasswordHash = hashPassword(newUpdatePassword);
+      LOG_INFO("Update password changed");
+    }
+
     // Enable MQTT if we have a server configured
     config.mqttEnabled = !config.mqttServer.isEmpty();
     
@@ -140,6 +163,11 @@ void setupRoutes() {
   
   // Status endpoint
   server.on("/api/status", HTTP_GET, handleStatusGet);
+
+  // Firmware update (upload from the web UI)
+  setupOtaRoutes();
+  const char* headers[] = {"X-Update-Password"};
+  server.collectHeaders(headers, 1);
   
   // Start the server
   server.begin();
@@ -231,6 +259,11 @@ void handleStatusGet() {
   
   // Firmware version
   doc["firmwareVersion"] = FIRMWARE_VERSION;
+  OtaInfo ota = getOtaInfo();
+  JsonObject otaObj = doc.createNestedObject("ota");
+  otaObj["partition"] = ota.runningPartition;
+  otaObj["pendingVerify"] = ota.pendingVerify;
+  otaObj["updatePasswordSet"] = ota.updatePasswordSet;
   doc["model"] = GATEWAY_MODEL;
   
   String response;
