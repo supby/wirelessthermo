@@ -19,6 +19,9 @@
 extern "C" {
 #endif
 
+/** Value meaning "no reading" (sensor missing or failed): shown as "--" */
+#define UI_VALUE_NONE (-32767)
+
 // --- Initialization ---
 
 /** Initialize the LVGL UI (calls ui_init internally) */

@@ -133,10 +133,42 @@ const unsigned long BLE_UPDATE_INTERVAL = 2000;  // Send BLE data every 2 second
 // Track BLE connection state for UI updates
 static bool lastBLEConnected = false;
 
+// DHT22 needs >= 2 s between reads; keep the last good reading in between
+static unsigned long lastSensorRead = 0;
+const unsigned long SENSOR_READ_INTERVAL = 2500;
+static int current_temp = UI_VALUE_NONE;
+static int current_humidity = UI_VALUE_NONE;
+static uint8_t sensorFailures = 0;
+const uint8_t SENSOR_MAX_FAILURES = 5;  // ~12 s of failed reads -> show "--"
+
+static void readSensor()
+{
+  unsigned long now = millis();
+  if (lastSensorRead != 0 && now - lastSensorRead < SENSOR_READ_INTERVAL) {
+    return;
+  }
+  lastSensorRead = now;
+
+  float t = dht.readTemperature();
+  float h = dht.readHumidity();
+  // A failed read returns NaN; (int)NaN is garbage (about -2^31)
+  if (isnan(t) || isnan(h)) {
+    Serial.println("[DHT] read failed");
+    if (sensorFailures < SENSOR_MAX_FAILURES && ++sensorFailures == SENSOR_MAX_FAILURES) {
+      current_temp = UI_VALUE_NONE;
+      current_humidity = UI_VALUE_NONE;
+    }
+    return;
+  }
+  sensorFailures = 0;
+  current_temp = (int)lroundf(t);
+  current_humidity = (int)lroundf(h);
+}
+
 void loop()
 {
-  int current_temp = (int)dht.readTemperature();
-  int current_humidity = (int)dht.readHumidity();
+  readSensor();
+  bool sensorValid = current_temp != UI_VALUE_NONE;
   
   // Handle incoming BLE commands from gateway
   if (hasBLECommand()) {
@@ -165,7 +197,10 @@ void loop()
   int thermostat_mode = ui_adapter_get_mode();
   bool relayActive = false;
 
-  if(thermostat_mode == 1) { // Heating mode
+  if(!sensorValid) { // No reading: never drive the relay blind
+    digitalWrite(11, LOW);
+    ui_adapter_set_status(thermostat_mode == 0 ? UI_STATUS_OFF : UI_STATUS_IDLE);
+  } else if(thermostat_mode == 1) { // Heating mode
     if(current_temp < target_temperature) {
       digitalWrite(11, HIGH);
       led = 1;
@@ -192,7 +227,8 @@ void loop()
 
   // Send data over BLE at regular intervals
   unsigned long now = millis();
-  if (now - lastBLEUpdate >= BLE_UPDATE_INTERVAL) {
+  // Only send real readings: the gateway forwards them to Home Assistant
+  if (sensorValid && now - lastBLEUpdate >= BLE_UPDATE_INTERVAL) {
     lastBLEUpdate = now;
     ThermostatData data = {
       .currentTemp = current_temp,

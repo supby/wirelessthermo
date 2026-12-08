@@ -20,6 +20,11 @@ typedef struct _objects_t {
     lv_obj_t *target_temperature_setter;
     lv_obj_t *target_temperature_view;
     lv_obj_t *current_temperature_view;
+    lv_obj_t *bluetooth_status_view;
+    lv_obj_t *humidity_view;
+    lv_obj_t *status_view;
+    lv_obj_t *mode_button;
+    lv_obj_t *mode_button_label;
 } objects_t;
 
 extern objects_t objects;

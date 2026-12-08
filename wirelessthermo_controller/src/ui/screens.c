@@ -60,6 +60,60 @@ void create_screen_main() {
             lv_obj_set_style_text_font(obj, &lv_font_montserrat_38, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text_static(obj, "26.5°C");
         }
+        {
+            // bluetoothStatusView
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.bluetooth_status_view = obj;
+            lv_obj_set_pos(obj, 12, 10);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0x5a5a5a), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_24, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text(obj, "\xEF\x8A\x93");
+        }
+        {
+            // humidityView
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.humidity_view = obj;
+            lv_obj_set_pos(obj, -3, 58);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0xa0a0a0), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text(obj, "--% RH");
+        }
+        {
+            // statusView
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.status_view = obj;
+            lv_obj_set_pos(obj, -3, 112);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0x888888), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text(obj, "OFF");
+        }
+        {
+            // modeButton
+            lv_obj_t *obj = lv_btn_create(parent_obj);
+            objects.mode_button = obj;
+            lv_obj_set_pos(obj, 384, 135);
+            lv_obj_set_size(obj, 84, 50);
+            lv_obj_add_event_cb(obj, action_mode_button_clicked, LV_EVENT_CLICKED, (void *)0);
+            {
+                lv_obj_t *parent_obj = obj;
+                {
+                    // modeButtonLabel
+                    lv_obj_t *obj = lv_label_create(parent_obj);
+                    objects.mode_button_label = obj;
+                    lv_obj_set_pos(obj, 0, 0);
+                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                    lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_text_font(obj, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_label_set_text(obj, "OFF");
+                }
+            }
+        }
     }
     
     tick_screen_main();
