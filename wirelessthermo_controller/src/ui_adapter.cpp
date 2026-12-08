@@ -1,5 +1,6 @@
 #include "ui_adapter.h"
 #include "ui/ui.h"
+#include "ui/screens.h"
 #include "ui/actions.h"
 #include <lvgl.h>
 #include <stdio.h>
@@ -8,46 +9,155 @@
 static int target_temperature = 22;
 static int thermostat_mode = 0; // 0=off, 1=heating, 2=cooling
 
-// --- LVGL Widget References ---
-// TODO: Assign these once the UI is designed in EEZ Studio
-// static lv_obj_t *ui_CurrentTempValue = NULL;
-// static lv_obj_t *ui_HumidityLabel = NULL;
-// static lv_obj_t *ui_TargetTempValue = NULL;
-// static lv_obj_t *ui_ThermostatStatus = NULL;
-// static lv_obj_t *ui_BluetoothIcon = NULL;
+// Last values shown, so labels are only redrawn when something changes
+// (main loop calls the setters every ~5 ms).
+static const int UNSET = -32768;
+static int shown_current_temp = UNSET;
+static int shown_target_temp = UNSET;
+static int shown_humidity = UNSET;
+static int shown_status = UNSET;
+static int shown_ble = UNSET;
+static int shown_mode = UNSET;
+
+// Widgets come from the EEZ Studio project (src/ui/screens.h, `objects`).
+
+static void show_mode(int mode)
+{
+    if (mode == shown_mode) {
+        return;
+    }
+    shown_mode = mode;
+    if (objects.mode_button_label) {
+        const char *text = mode == 1 ? "HEAT" : mode == 2 ? "COOL" : "OFF";
+        lv_label_set_text(objects.mode_button_label, text);
+    }
+}
+
+static void show_target(int temp_celsius)
+{
+    if (temp_celsius == shown_target_temp) {
+        return;
+    }
+    shown_target_temp = temp_celsius;
+
+    if (objects.target_temperature_view) {
+        char buf[16];
+        snprintf(buf, sizeof(buf), "%d°C", temp_celsius);
+        lv_label_set_text(objects.target_temperature_view, buf);
+    }
+    if (objects.target_temperature_setter &&
+        lv_arc_get_value(objects.target_temperature_setter) != temp_celsius) {
+        // Does not fire LV_EVENT_VALUE_CHANGED, so no feedback loop
+        lv_arc_set_value(objects.target_temperature_setter, temp_celsius);
+    }
+}
+
+// Keep the target inside the arc's range, so arc and label always agree
+static int clamp_target(int temp_celsius)
+{
+    lv_obj_t *arc = objects.target_temperature_setter;
+    if (!arc) {
+        return temp_celsius;
+    }
+    int lo = lv_arc_get_min_value(arc);
+    int hi = lv_arc_get_max_value(arc);
+    if (temp_celsius < lo) return lo;
+    if (temp_celsius > hi) return hi;
+    return temp_celsius;
+}
 
 // --- Initialization ---
 
 void ui_adapter_init(void)
 {
     ui_init();
+    // The EEZ design has placeholder texts/values; replace them with real state
+    target_temperature = clamp_target(target_temperature);
+    show_target(target_temperature);
+    if (objects.current_temperature_view) {
+        lv_label_set_text(objects.current_temperature_view, "--°C");
+    }
+    show_mode(thermostat_mode);
 }
 
 // --- Display Updates ---
 
 void ui_adapter_set_current_temp(int temp_celsius)
 {
-    // TODO: update label once UI is designed
+    if (temp_celsius == shown_current_temp) {
+        return;
+    }
+    shown_current_temp = temp_celsius;
+
+    if (objects.current_temperature_view) {
+        char buf[16];
+        if (temp_celsius == UI_VALUE_NONE) {
+            snprintf(buf, sizeof(buf), "--°C");
+        } else {
+            snprintf(buf, sizeof(buf), "%d°C", temp_celsius);
+        }
+        lv_label_set_text(objects.current_temperature_view, buf);
+    }
 }
 
 void ui_adapter_set_humidity(int humidity_percent)
 {
-    // TODO: update label once UI is designed
+    if (humidity_percent == shown_humidity) {
+        return;
+    }
+    shown_humidity = humidity_percent;
+
+    if (objects.humidity_view) {
+        char buf[16];
+        if (humidity_percent == UI_VALUE_NONE) {
+            snprintf(buf, sizeof(buf), "--%% RH");
+        } else {
+            snprintf(buf, sizeof(buf), "%d%% RH", humidity_percent);
+        }
+        lv_label_set_text(objects.humidity_view, buf);
+    }
 }
 
 void ui_adapter_set_target_temp(int temp_celsius)
 {
-    // TODO: update label once UI is designed
+    show_target(temp_celsius);
 }
 
 void ui_adapter_set_status(ui_thermostat_status_t status)
 {
-    // TODO: update label once UI is designed
+    if ((int)status == shown_status) {
+        return;
+    }
+    shown_status = (int)status;
+
+    if (!objects.status_view) {
+        return;
+    }
+    const char *text;
+    uint32_t color;
+    switch (status) {
+        case UI_STATUS_HEATING: text = "HEATING"; color = 0xFF6600; break;
+        case UI_STATUS_COOLING: text = "COOLING"; color = 0x0066FF; break;
+        case UI_STATUS_IDLE:    text = "IDLE";    color = 0x00AA00; break;
+        default:                text = "OFF";     color = 0x888888; break;
+    }
+    lv_label_set_text(objects.status_view, text);
+    lv_obj_set_style_text_color(objects.status_view, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
 }
 
 void ui_adapter_set_bluetooth_status(bool connected)
 {
-    // TODO: update icon once UI is designed
+    if ((int)connected == shown_ble) {
+        return;
+    }
+    shown_ble = (int)connected;
+
+    if (objects.bluetooth_status_view) {
+        // Blue when the gateway is connected, dim grey otherwise
+        lv_obj_set_style_text_color(objects.bluetooth_status_view,
+                                    lv_color_hex(connected ? 0x2196F3 : 0x5A5A5A),
+                                    LV_PART_MAIN | LV_STATE_DEFAULT);
+    }
 }
 
 // --- State Access ---
@@ -64,12 +174,17 @@ int ui_adapter_get_mode(void)
 
 void ui_adapter_set_target_temp_value(int temp_celsius)
 {
-    target_temperature = temp_celsius;
+    target_temperature = clamp_target(temp_celsius);
+    show_target(target_temperature);
 }
 
 void ui_adapter_set_mode(int mode)
 {
+    if (mode < 0 || mode > 2) {
+        return; // ignore unknown modes (e.g. a bad BLE command)
+    }
     thermostat_mode = mode;
+    show_mode(mode);
 }
 
 // --- UI Actions (called from EEZ-generated UI code) ---
@@ -77,8 +192,16 @@ void ui_adapter_set_mode(int mode)
 extern "C" void action_target_temperature_changed(lv_event_t *e)
 {
     lv_obj_t *arc = lv_event_get_target(e);
-    int value = lv_arc_get_value(arc);
-    target_temperature = value;
+    target_temperature = lv_arc_get_value(arc);
+    show_target(target_temperature);
+}
+
+// The boiler can only heat, so the button toggles OFF <-> HEAT.
+// COOL (2) can still be set over BLE and is shown on the button.
+extern "C" void action_mode_button_clicked(lv_event_t *e)
+{
+    (void)e;
+    ui_adapter_set_mode(thermostat_mode == 0 ? 1 : 0);
 }
 
 // --- LVGL Tick ---
