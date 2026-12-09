@@ -17,6 +17,7 @@ struct ThermostatData {
     int mode;          // 0=off, 1=heating, 2=cooling
     bool relayActive;
     bool valid;        // true if data has been received at least once
+    unsigned long lastUpdateMs;  // millis() of the last notification
 };
 
 // Initialize BLE Client (Central) - starts scanning for the thermostat

@@ -104,7 +104,7 @@ function Status() {
                   <div className={`status-indicator ${b.fault || b.failsafe ? 'disconnected' : 'connected'}`}>
                     <div className="indicator-label">Mode</div>
                     <div className="indicator-value">
-                      {b.fault ? `Fault${b.oemFaultCode !== null ? ' ' + b.oemFaultCode : ''}` : b.failsafe ? 'Fail-safe' : 'Home Assistant'}
+                      {b.fault ? `Fault${b.oemFaultCode !== null ? ' ' + b.oemFaultCode : ''}` : b.failsafe ? 'Fail-safe' : (b.controlSource === 'ble' ? 'BT controller' : 'Home Assistant')}
                     </div>
                   </div>
                 </div>
@@ -147,9 +147,11 @@ function Status() {
                     </div>
                   </div>
                   <div className="status-item">
-                    <div className="status-label">Last HA command</div>
+                    <div className="status-label">{b.controlSource === 'ble' ? 'Last controller update' : 'Last HA command'}</div>
                     <div className="status-value">
-                      {b.secondsSinceCommand ? `${Math.round(b.secondsSinceCommand / 60)} min ago` : 'none since boot'}
+                      {b.secondsSinceCommand === 0 && b.failsafe ? 'none since boot'
+                        : b.secondsSinceCommand < 60 ? `${b.secondsSinceCommand} s ago`
+                        : `${Math.round(b.secondsSinceCommand / 60)} min ago`}
                     </div>
                   </div>
                 </div>

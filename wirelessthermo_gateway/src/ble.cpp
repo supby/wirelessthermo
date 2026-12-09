@@ -19,7 +19,7 @@ static volatile bool scanning = false;
 static bool initialized = false;
 
 // Latest received thermostat data
-static ThermostatData latestData = {0, 0, 0, 0, false, false};
+static ThermostatData latestData = {0, 0, 0, 0, false, false, 0};
 
 // Reconnection timing
 static unsigned long lastScanAttempt = 0;
@@ -55,6 +55,7 @@ static void notifyCallback(
     latestData.targetTemp = doc["target"] | 0;
     latestData.mode = doc["mode"] | 0;
     latestData.relayActive = (doc["relay"] | 0) == 1;
+    latestData.lastUpdateMs = millis();
     latestData.valid = true;
 }
 

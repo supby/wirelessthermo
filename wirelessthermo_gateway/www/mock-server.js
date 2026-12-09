@@ -21,6 +21,8 @@ const mockData = {
     "failsafeTimeoutMin": 15,
     "failsafeSetpoint": 40,
     "bleEnabled": false,
+    "controlSource": "ha",
+    "bleFlowSetpoint": 55,
     "updatePasswordSet": false
 };
 
@@ -41,7 +43,7 @@ const mockStatus = {
     "batteryLevel": 87,
     "lastReading": "2025-04-02T10:23:45Z",
     "wifiStrength": "Good",
-    "firmwareVersion": "1.3.0",
+    "firmwareVersion": "1.4.0",
     "wifiConnected": true,
     "apModeEnabled": false,
     "mqttConnected": true,
@@ -88,6 +90,11 @@ app.get('/api/status', (req, res) => {
   const statusData = {...mockStatus};
   statusData.uptimeSeconds = Math.round((Date.now() - bootTime) / 1000);
   statusData.ota = { ...mockOta, updatePasswordSet: mockData.updatePasswordSet };
+  statusData.controlSource = mockData.controlSource;
+  statusData.bleEnabled = mockData.bleEnabled;
+  statusData.boiler = { ...mockStatus.boiler, controlSource: mockData.controlSource,
+    setpointRequested: mockData.controlSource === 'ble' ? mockData.bleFlowSetpoint : mockStatus.boiler.setpointRequested,
+    secondsSinceCommand: mockData.controlSource === 'ble' ? 2 : mockStatus.boiler.secondsSinceCommand };
   
   // Update with some random variations
   statusData.temperature = (Math.random() * 5 + 20).toFixed(1);
@@ -109,7 +116,7 @@ app.get('/api/status', (req, res) => {
   }
   
   // Adjust boiler temperatures
-  statusData.boiler = {...mockStatus.boiler};
+  statusData.boiler = {...statusData.boiler};
   statusData.boiler.flowTemp = +(Math.random() * 6 + 45).toFixed(1);
   statusData.boiler.returnTemp = +(statusData.boiler.flowTemp - 8).toFixed(1);
   statusData.boiler.modulation = Math.floor(Math.random() * 60);
@@ -133,7 +140,11 @@ app.post('/api/config', (req, res) => {
       mockData.updatePasswordSet = true;
     }
     // Update mock data with the values from request body
+    if (rest.controlSource !== undefined && !['ha', 'ble'].includes(rest.controlSource)) {
+      return res.status(400).json({ status: 'error', message: 'controlSource must be ha or ble' });
+    }
     Object.assign(mockData, rest);
+    if (mockData.controlSource === 'ble') mockData.bleEnabled = true;
     
     // Log the updated config (for debugging purposes)
     console.log('Config updated:', mockData);

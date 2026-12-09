@@ -2,6 +2,7 @@
 #include "config.h"
 #include "log.h"
 #include "display.h"
+#include "ble.h"
 #include <OpenTherm.h>
 
 // ---- Tunables -------------------------------------------------------------
@@ -26,6 +27,8 @@ static bool lastFailsafe = false;
 static int failsafeTimeoutMin = 15;
 static float failsafeSetpoint = 40.0f;
 static float configMaxSetpoint = 75.0f;
+static bool controllerMode = false;      // controlSource == "ble"
+static float controllerFlowSetpoint = 55.0f;
 
 // Read-only data IDs polled round-robin, two per cycle
 struct PollItem {
@@ -81,11 +84,29 @@ static float clampSetpoint(float sp) {
 
 // Decide what is actually sent to the boiler
 static void updateEffective() {
+    // Read the controller data before taking `now`: it is updated from the
+    // BLE task, and a timestamp newer than `now` would underflow the age
+    ThermostatData room = controllerMode ? getBLEData() : ThermostatData{};
     unsigned long now = millis();
     unsigned long timeoutMs = (unsigned long)failsafeTimeoutMin * 60000UL;
 
-    st.secondsSinceCommand = haveCommand ? (now - lastCommandMs) / 1000 : 0;
-    st.failsafeActive = !haveCommand || (now - lastCommandMs) > timeoutMs;
+    if (controllerMode) {
+        unsigned long ageMs = room.valid ? now - room.lastUpdateMs : 0;
+        st.secondsSinceCommand = ageMs / 1000;
+        st.failsafeActive = !room.valid || ageMs > timeoutMs;
+        if (!st.failsafeActive) {
+            bool demand = room.mode == 1 && room.relayActive;
+            if (demand != st.chRequested) {
+                LOG_INFO_F("Controller %s heat (room %d C, target %d C)", demand ? "calls for" : "stopped calling for",
+                           room.currentTemp, room.targetTemp);
+            }
+            st.chRequested = demand;
+            st.setpointRequested = controllerFlowSetpoint;
+        }
+    } else {
+        st.secondsSinceCommand = haveCommand ? (now - lastCommandMs) / 1000 : 0;
+        st.failsafeActive = !haveCommand || (now - lastCommandMs) > timeoutMs;
+    }
 
     bool ch;
     float sp;
@@ -104,11 +125,14 @@ static void updateEffective() {
     if (st.failsafeActive != lastFailsafe) {
         lastFailsafe = st.failsafeActive;
         if (st.failsafeActive) {
-            LOG_WARNING_F("Boiler fail-safe ACTIVE (%s): CH %s, setpoint %.1f C",
-                          haveCommand ? "no command from HA" : "no command since boot",
+            const char* why = controllerMode
+                ? (room.valid ? "no data from the controller" : "no controller data since boot")
+                : (haveCommand ? "no command from HA" : "no command since boot");
+            LOG_WARNING_F("Boiler fail-safe ACTIVE (%s): CH %s, setpoint %.1f C", why,
                           ch ? "on" : "off", st.controlSetpoint);
         } else {
-            LOG_INFO("Boiler fail-safe cleared, following Home Assistant");
+            LOG_INFO_F("Boiler fail-safe cleared, following %s",
+                       controllerMode ? "the BLE controller" : "Home Assistant");
         }
     }
 }
@@ -190,8 +214,14 @@ void initBoiler() {
     failsafeSetpoint = cfg.failsafeSetpoint;
     configMaxSetpoint = constrain(cfg.chMaxSetpoint, MIN_SETPOINT, 90.0f);
     if (failsafeSetpoint > 0.0f && failsafeSetpoint < MIN_SETPOINT) failsafeSetpoint = MIN_SETPOINT;
+    controllerMode = cfg.controlSource == "ble";
+    controllerFlowSetpoint = cfg.bleFlowSetpoint;
+    if (controllerMode && !cfg.bleEnabled) {
+        LOG_ERROR("Control source is the BLE controller but BLE is disabled: staying in fail-safe");
+    }
 
     st = BoilerState{};
+    st.controllerControl = controllerMode;
     st.otOnline = false;
     st.chRequested = false;
     st.dhwRequested = true;   // DHW stays available unless HA turns it off
@@ -202,6 +232,7 @@ void initBoiler() {
 
     LOG_INFO_F("Initializing OpenTherm master (in=GPIO%d, out=GPIO%d), fail-safe %d min -> %.1f C",
                cfg.otInPin, cfg.otOutPin, failsafeTimeoutMin, failsafeSetpoint);
+    LOG_INFO_F("Central heating controlled by %s", controllerMode ? "the BLE controller" : "Home Assistant");
 
     if (cfg.otInPin == SDA_PIN || cfg.otInPin == SLC_PIN || cfg.otOutPin == SDA_PIN || cfg.otOutPin == SLC_PIN) {
         LOG_ERROR_F("OpenTherm pins (%d/%d) clash with the OLED I2C pins (%d/%d)",
@@ -273,6 +304,10 @@ void boilerHeartbeat() {
 }
 
 void boilerSetCH(bool enable) {
+    if (controllerMode) {
+        LOG_INFO_F("Boiler CH %s from HA ignored: the BLE controller is in control", enable ? "ON" : "OFF");
+        return;
+    }
     st.chRequested = enable;
     LOG_INFO_F("Boiler CH %s requested", enable ? "ON" : "OFF");
     boilerHeartbeat();
@@ -286,6 +321,10 @@ void boilerSetDHW(bool enable) {
 
 void boilerSetSetpoint(float celsius) {
     if (isnan(celsius)) return;
+    if (controllerMode) {
+        LOG_INFO_F("Boiler flow setpoint %.1f C from HA ignored: the BLE controller is in control", celsius);
+        return;
+    }
     st.setpointRequested = clampSetpoint(celsius);
     LOG_INFO_F("Boiler flow setpoint %.1f C requested (applied %.1f)", celsius, st.setpointRequested);
     boilerHeartbeat();
