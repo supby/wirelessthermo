@@ -88,7 +88,12 @@ The OpenTherm adapter here is an Ihor Melnyk / DIYLESS master shield in D1-mini 
 
 ## Boiler control (OpenTherm)
 
-Home Assistant decides **whether** to heat and **what flow-water setpoint** to use (e.g. from the radiator valves' `pi_heating_demand`). The gateway only executes it:
+The setting **Heating control** (`controlSource`) chooses who decides **whether** to heat:
+
+- **Home Assistant** (`ha`, default): HA decides whether to heat and **what flow-water setpoint** to use (e.g. from the radiator valves' `pi_heating_demand`) and sends it over MQTT.
+- **Bluetooth controller** (`ble`): the wireless thermostat decides. Central heating is on while the controller is in heating mode with its relay on (room temperature below its target), at the flow setpoint `bleFlowSetpoint` (default 55 °C). HA's *Central heating* switch and *Flow setpoint* commands are ignored (and logged). *Hot water* stays under HA control. Choosing this turns BLE on.
+
+`sensor.boiler_control_source` shows which one is in charge. Either way the gateway only executes the decision:
 
 - Every 1 s: status frame (ID 0) with the CH enable and DHW enable flags, then the control setpoint (ID 1, `TSet`), then two read frames in rotation:
   flow temp (ID 25), modulation (ID 17), return temp (ID 28), fault flags + OEM fault code (ID 5), DHW temp (ID 26), max CH setpoint (ID 57), OEM diagnostic code (ID 115).
@@ -99,7 +104,7 @@ Home Assistant decides **whether** to heat and **what flow-water setpoint** to u
 
 ### Fail-safe
 
-If no command or heartbeat arrives from Home Assistant for `failsafeTimeoutMin` minutes (default **15**), the gateway ignores the last HA values and runs on **`failsafeSetpoint`** (default **40 °C**, CH on). Set `failsafeSetpoint` to `0` to turn CH off instead. DHW keeps its last setting. The same fail-safe is active right after boot until the first command arrives (normally within seconds, because the HA command topics are retained).
+If nothing arrives from the control source for `failsafeTimeoutMin` minutes (from Home Assistant: a command or heartbeat; from the controller: a BLE notification, normally every 2 s) (default **15**), the gateway ignores the last HA values and runs on **`failsafeSetpoint`** (default **40 °C**, CH on). Set `failsafeSetpoint` to `0` to turn CH off instead. DHW keeps its last setting. The same fail-safe is active right after boot until the first command arrives (normally within seconds, because the HA command topics are retained; with the controller, once BLE has connected).
 
 Any message on a command topic counts as a heartbeat. **The HA automation must re-send its setpoint (or publish to `<prefix>/boiler/heartbeat`) at least every few minutes**, e.g. on a 1-minute time pattern. If the HA side stops, the boiler falls back to the low fixed setpoint and never stays at a high one.
 
@@ -136,10 +141,11 @@ Default topic prefix: `wirelessthermo`
  "ch_enabled":true,"dhw_enabled":true,"control_setpoint":52.5,"failsafe":false,
  "seconds_since_command":34,"flow_temp":48.2,"return_temp":39.5,"dhw_temp":51.0,
  "modulation":37.0,"max_ch_setpoint":80.0,"ch_active":true,"dhw_active":false,
- "flame":true,"fault":false,"fault_flags":0,"oem_fault_code":0,"oem_diagnostic_code":null}
+ "flame":true,"fault":false,"fault_flags":0,"oem_fault_code":0,"oem_diagnostic_code":null,
+ "control_source":"home_assistant","room_temp":21,"room_target":22}
 ```
 
-`*_requested` is what HA asked for. `ch_enabled` / `control_setpoint` is what is actually sent to the boiler, after the fail-safe and clamping. Unknown values are `null`.
+`*_requested` is what the control source asked for (HA, or the controller's heat demand and `bleFlowSetpoint`). `room_temp` / `room_target` are the controller's readings over BLE (`null` without BLE data); `seconds_since_command` counts from the last HA command, or the last controller update in controller mode. `ch_enabled` / `control_setpoint` is what is actually sent to the boiler, after the fail-safe and clamping. Unknown values are `null`.
 
 ## Home Assistant entities
 
@@ -159,13 +165,16 @@ Discovery configs are retained under `homeassistant/<component>/wt_<mac>/<key>/c
 | `binary_sensor.boiler_ch_active` | Central heating active | OT |
 | `binary_sensor.boiler_dhw_active` | Hot water active | OT |
 | `binary_sensor.boiler_fault` | Fault | OT, device class problem |
-| `binary_sensor.boiler_failsafe` | Fail-safe active | problem: HA has gone silent |
+| `binary_sensor.boiler_failsafe` | Fail-safe active | problem: the control source has gone silent |
+| `sensor.boiler_control_source` | Control source | `home_assistant` or `controller` |
+| `sensor.boiler_room_temperature` | Room temperature (controller) | °C over BLE, unknown without BLE data |
+| `sensor.boiler_room_target` | Room target (controller) | °C over BLE |
 | `binary_sensor.boiler_opentherm` | OpenTherm connected | diagnostic |
 | `sensor.boiler_max_ch_setpoint` | Max CH setpoint | OT, diagnostic |
 | `sensor.boiler_fault_flags` | Fault flags | OT, diagnostic (ID 5 high byte) |
 | `sensor.boiler_oem_fault_code` | OEM fault code | OT, diagnostic (ID 5 low byte) |
 | `sensor.boiler_oem_diagnostic_code` | OEM diagnostic code | OT, diagnostic (ID 115) |
-| `sensor.boiler_last_command_age` | Last command age | diagnostic, seconds since the last HA command |
+| `sensor.boiler_last_command_age` | Last command age | diagnostic, seconds since the last HA command (controller mode: last controller update) |
 | `sensor.boiler_free_memory` | Free memory | diagnostic, kB of free heap |
 | `sensor.boiler_largest_free_block` | Largest free memory block | diagnostic, kB |
 | `sensor.boiler_uptime` | Uptime | diagnostic, seconds since boot |
@@ -182,7 +191,7 @@ A React single-page application embedded directly in firmware flash. Built with 
 | Route | Description |
 |-------|-------------|
 | `/` or `/status` | Device status: boiler (OpenTherm link, CH, flow/setpoint, return, modulation, DHW, fail-safe), room readings, WiFi, MQTT, Bluetooth |
-| `/settings` | Configuration form: WiFi credentials, MQTT broker, OpenTherm pins, max setpoint, fail-safe, Bluetooth thermostat |
+| `/settings` | Configuration form: WiFi credentials, MQTT broker, heating control (HA or Bluetooth controller), OpenTherm pins, max setpoint, fail-safe, Bluetooth thermostat, firmware update |
 
 ### REST API
 
@@ -190,7 +199,7 @@ A React single-page application embedded directly in firmware flash. Built with 
 |----------|--------|-------------|
 | `/api/config` | GET | Retrieve current configuration |
 | `/api/config` | POST | Save new configuration (triggers device restart) |
-| `/api/status` | GET | Device status, room readings, connectivity info, `boiler` object, `heap` (`free`, `minFree`, `largestBlock`), `uptimeSeconds`, `resetReason`, `ota` (`partition`, `pendingVerify`, `updatePasswordSet`) |
+| `/api/status` | GET | Device status, room readings, connectivity info, `boiler` object, `heap` (`free`, `minFree`, `largestBlock`), `uptimeSeconds`, `resetReason`, `controlSource`, `ota` (`partition`, `pendingVerify`, `updatePasswordSet`) |
 | `/api/update` | POST | Firmware upload (multipart, `X-Update-Password` header). See [Firmware update](#firmware-update-ota) |
 
 ### Configuration keys (NVS, namespace `wtcfg`)
@@ -203,7 +212,9 @@ Names below are the JSON fields of `/api/config`; the NVS keys are shortened to 
 | `mqttServer`, `mqttPort`, `mqttUsername`, `mqttPassword`, `mqttTopicPrefix`, `mqttEnabled` | `1883`, `wirelessthermo` | MQTT broker |
 | `otInPin` / `otOutPin` | `19` / `18` (ESP32), `8` / `10` (C3) | OpenTherm adapter GPIOs |
 | `chMaxSetpoint` | `75` | Max flow setpoint, °C |
-| `failsafeTimeoutMin` | `15` | Minutes without an HA command before the fail-safe (1–1440) |
+| `failsafeTimeoutMin` | `15` | Minutes without a command from the control source before the fail-safe (1–1440) |
+| `controlSource` | `ha` | Who controls central heating: `ha` (Home Assistant) or `ble` (Bluetooth controller; forces `bleEnabled`) |
+| `bleFlowSetpoint` | `55` | Flow setpoint while the controller calls for heat, °C (20–90) |
 | `failsafeSetpoint` | `40` | Fail-safe flow setpoint, °C; `0` = CH off |
 | `bleEnabled` | `false` | BLE link to the wireless thermostat. When off, Bluetooth is never started and its memory is released (free heap ~191 kB; with BLE on ~130 kB). BLE uses the NimBLE stack: the Arduino core's Bluedroid library it replaced leaked ~4 kB/h while scanning |
 | `updatePassword` | not set | Firmware update password (at least 6 characters). Write-only: stored as a SHA-256 hash, `/api/config` returns only `updatePasswordSet`. Changing it needs `currentUpdatePassword` |

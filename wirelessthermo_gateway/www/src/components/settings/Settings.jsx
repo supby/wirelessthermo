@@ -229,6 +229,41 @@ function Settings() {
             </div>
           </div>
           <div className="form-section">
+            <h3>Heating control</h3>
+            <div className="form-group">
+              <label htmlFor="controlSource">Central heating is controlled by:</label>
+              <select id="controlSource" name="controlSource" value={config.controlSource || 'ha'}
+                onChange={(e) => setConfig({
+                  ...config,
+                  controlSource: e.target.value,
+                  // the controller talks over Bluetooth
+                  bleEnabled: e.target.value === 'ble' ? true : config.bleEnabled
+                })}
+                className="form-control">
+                <option value="ha">Home Assistant (MQTT commands)</option>
+                <option value="ble">Bluetooth controller (wireless thermostat)</option>
+              </select>
+            </div>
+            {(config.controlSource || 'ha') === 'ble' ? (
+              <>
+                <div className="form-group">
+                  <label htmlFor="bleFlowSetpoint">Flow setpoint while the controller calls for heat (°C):</label>
+                  <input type="number" id="bleFlowSetpoint" name="bleFlowSetpoint" value={config.bleFlowSetpoint ?? 55}
+                    onChange={handleChange} className="form-control" min="20" max="90" step="0.5" />
+                </div>
+                <p className="form-hint">
+                  The boiler heats while the controller is in heating mode and its room temperature is below its
+                  target. Home Assistant's heating switch and setpoint are ignored; hot water stays under Home
+                  Assistant control. Bluetooth is turned on.
+                </p>
+              </>
+            ) : (
+              <p className="form-hint">
+                Home Assistant turns heating on and off and sets the flow temperature over MQTT.
+              </p>
+            )}
+          </div>
+          <div className="form-section">
             <h3>Boiler (OpenTherm)</h3>
             <div className="form-group">
               <label htmlFor="otInPin">OpenTherm IN pin (GPIO):</label>
@@ -246,7 +281,7 @@ function Settings() {
                 onChange={handleChange} className="form-control" min="20" max="90" step="0.5" />
             </div>
             <div className="form-group">
-              <label htmlFor="failsafeTimeoutMin">Fail-safe after no HA command for (minutes):</label>
+              <label htmlFor="failsafeTimeoutMin">Fail-safe after nothing from the control source for (minutes):</label>
               <input type="number" id="failsafeTimeoutMin" name="failsafeTimeoutMin" value={config.failsafeTimeoutMin ?? 15}
                 onChange={handleChange} className="form-control" min="1" max="1440" />
             </div>
@@ -264,6 +299,7 @@ function Settings() {
                 id="bleEnabled"
                 name="bleEnabled"
                 checked={!!config.bleEnabled}
+                disabled={config.controlSource === 'ble'}
                 onChange={(e) => setConfig({...config, bleEnabled: e.target.checked})}
                 className="form-control-checkbox"
               />

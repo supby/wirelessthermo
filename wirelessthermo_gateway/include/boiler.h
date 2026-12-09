@@ -6,14 +6,21 @@
 // OpenTherm master: drives the boiler through an OpenTherm adapter
 // (Ihor Melnyk / DIYLESS style) using the ihormelnyk/OpenTherm library.
 //
-// Control model: Home Assistant decides CH on/off and the flow-water
-// setpoint and sends them over MQTT. The gateway only executes them and
-// keeps the OpenTherm bus busy (a status frame every second).
+// Control model (config controlSource):
+//  - "ha": Home Assistant decides CH on/off and the flow-water setpoint and
+//    sends them over MQTT. The gateway only executes them.
+//  - "ble": the wireless thermostat controller decides: CH is on while it
+//    is in heating mode with its relay on, at the flow setpoint
+//    bleFlowSetpoint. HA's CH and setpoint commands are ignored; hot water
+//    stays under HA control.
+// Either way the gateway keeps the OpenTherm bus busy (a status frame
+// every second).
 //
-// Fail-safe: if no command/heartbeat has been received for
-// failsafeTimeoutMin minutes (and also right after boot until the first
-// command arrives), the gateway switches to the fail-safe setpoint
-// (failsafeSetpoint, °C). A fail-safe setpoint of 0 means "CH off".
+// Fail-safe: if nothing has been heard from the control source (HA command
+// or heartbeat, or a controller notification) for failsafeTimeoutMin
+// minutes, and also right after boot until the first one arrives, the
+// gateway switches to the fail-safe setpoint (failsafeSetpoint, °C).
+// A fail-safe setpoint of 0 means "CH off".
 
 struct BoilerState {
     // Link
@@ -21,7 +28,10 @@ struct BoilerState {
     unsigned long frames;   // successful frames since boot
     unsigned long errors;   // timed-out / invalid frames since boot
 
-    // Requested by Home Assistant (what the HA switch/number show)
+    // Who is in control: false = Home Assistant, true = BLE controller
+    bool controllerControl;
+
+    // Requested by the control source (what the HA switch/number show)
     bool chRequested;
     bool dhwRequested;
     float setpointRequested;
@@ -33,7 +43,7 @@ struct BoilerState {
 
     // Fail-safe
     bool failsafeActive;
-    unsigned long secondsSinceCommand;  // 0 if no command since boot
+    unsigned long secondsSinceCommand;  // since the last HA command / controller update; 0 if none since boot
 
     // Read from the boiler (NAN if unknown / not supported)
     float flowTemp;         // ID 25

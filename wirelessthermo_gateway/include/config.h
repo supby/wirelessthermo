@@ -35,6 +35,12 @@ struct Config {
     // off, the Bluetooth stack is never started and its memory is freed.
     bool bleEnabled = false;
 
+    // Who controls central heating: "ha" (Home Assistant over MQTT) or
+    // "ble" (the wireless thermostat controller: heat when its relay is on).
+    // "ble" needs bleEnabled.
+    String controlSource = "ha";
+    float bleFlowSetpoint = 55.0;  // flow setpoint while the controller calls for heat, °C
+
     // SHA-256 (hex) of the firmware-update password; empty = not set yet.
     // Never sent to the web UI.
     String updatePasswordHash = "";

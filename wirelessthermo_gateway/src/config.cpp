@@ -27,6 +27,8 @@ static void logConfig() {
                config.failsafeTimeoutMin, config.failsafeSetpoint);
     LOG_INFO_F("bleEnabled: %s, update password %s", config.bleEnabled ? "true" : "false",
                config.updatePasswordHash.isEmpty() ? "not set" : "set");
+    LOG_INFO_F("controlSource: %s (controller flow setpoint %.1f C)", config.controlSource.c_str(),
+               config.bleFlowSetpoint);
 }
 
 // NVS keys are limited to 15 characters
@@ -54,6 +56,8 @@ static bool loadFromNVS() {
     config.failsafeTimeoutMin = prefs.getInt("fsTimeoutMin", d.failsafeTimeoutMin);
     config.failsafeSetpoint = prefs.getFloat("fsSetpoint", d.failsafeSetpoint);
     config.bleEnabled = prefs.getBool("bleEnabled", d.bleEnabled);
+    config.controlSource = prefs.getString("ctrlSource", d.controlSource);
+    config.bleFlowSetpoint = prefs.getFloat("bleFlowSp", d.bleFlowSetpoint);
     config.updatePasswordHash = prefs.getString("updPassHash", d.updatePasswordHash);
     prefs.end();
     return true;
@@ -81,6 +85,8 @@ bool saveConfiguration(const Config &c) {
     ok &= prefs.putInt("fsTimeoutMin", c.failsafeTimeoutMin) > 0;
     ok &= prefs.putFloat("fsSetpoint", c.failsafeSetpoint) > 0;
     ok &= prefs.putBool("bleEnabled", c.bleEnabled) > 0;
+    ok &= prefs.putString("ctrlSource", c.controlSource) > 0;
+    ok &= prefs.putFloat("bleFlowSp", c.bleFlowSetpoint) > 0;
     prefs.putString("updPassHash", c.updatePasswordHash);
     ok &= prefs.putUChar("schema", SCHEMA_VERSION) > 0;
     prefs.end();

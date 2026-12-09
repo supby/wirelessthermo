@@ -37,6 +37,8 @@ void handleConfigGet() {
     doc["failsafeTimeoutMin"] = config.failsafeTimeoutMin;
     doc["failsafeSetpoint"] = config.failsafeSetpoint;
     doc["bleEnabled"] = config.bleEnabled;
+    doc["controlSource"] = config.controlSource;
+    doc["bleFlowSetpoint"] = config.bleFlowSetpoint;
     doc["updatePasswordSet"] = hasUpdatePassword();  // the password itself is never sent
     
     String response;
@@ -113,6 +115,26 @@ void handleConfigPost() {
     }
     if (doc.containsKey("bleEnabled")) {
       config.bleEnabled = doc["bleEnabled"].as<bool>();
+    }
+    if (doc.containsKey("controlSource")) {
+      String src = doc["controlSource"].as<String>();
+      if (src != "ha" && src != "ble") {
+        server.send(400, "application/json", "{\"status\":\"error\",\"message\":\"controlSource must be ha or ble\"}");
+        return;
+      }
+      config.controlSource = src;
+    }
+    if (doc.containsKey("bleFlowSetpoint")) {
+      float sp = doc["bleFlowSetpoint"].as<float>();
+      if (isnan(sp) || sp < 20.0f || sp > 90.0f) {
+        server.send(400, "application/json", "{\"status\":\"error\",\"message\":\"Controller flow setpoint must be 20-90 C\"}");
+        return;
+      }
+      config.bleFlowSetpoint = sp;
+    }
+    // The controller can only be in control over BLE
+    if (config.controlSource == "ble") {
+      config.bleEnabled = true;
     }
 
     // Firmware-update password: setting it the first time is open, changing
@@ -212,6 +234,7 @@ void handleStatusGet() {
   // Room readings from the controller (BLE)
   ThermostatData room = getBLEData();
   doc["bleEnabled"] = getCurrentConfig().bleEnabled;
+  doc["controlSource"] = getCurrentConfig().controlSource;
   doc["bleConnected"] = isBLEConnected();
   if (room.valid) {
     doc["temperature"] = room.currentTemp;
@@ -244,6 +267,7 @@ void handleStatusGet() {
   boiler["dhwEnabled"] = b.dhwEnabled;
   setF(boiler, "controlSetpoint", b.controlSetpoint);
   boiler["failsafe"] = b.failsafeActive;
+  boiler["controlSource"] = b.controllerControl ? "ble" : "ha";
   boiler["secondsSinceCommand"] = b.secondsSinceCommand;
   setF(boiler, "flowTemp", b.flowTemp);
   setF(boiler, "returnTemp", b.returnTemp);

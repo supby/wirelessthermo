@@ -1,6 +1,7 @@
 #include "health.h"
 #include "ha.h"
 #include "boiler.h"
+#include "ble.h"
 #include "config.h"
 #include "log.h"
 #include "mqtt.h"
@@ -163,6 +164,20 @@ void publishDiscovery() {
     stateSensor("oem_fault_code", "OEM fault code", "oem_fault_code", nullptr, nullptr, "mdi:alert-circle-outline", true);
     stateSensor("oem_diagnostic_code", "OEM diagnostic code", "oem_diagnostic_code", nullptr, nullptr,
                 "mdi:wrench-outline", true);
+    // Control source and the BLE controller's room readings
+    publishEntity("sensor", "control_source", "Control source", AVAIL_GATEWAY, [&](JsonDocument& d) {
+        d["state_topic"] = stateTopic;
+        d["value_template"] = "{{ value_json.control_source }}";
+        d["device_class"] = "enum";
+        JsonArray opts = d.createNestedArray("options");
+        opts.add("home_assistant");
+        opts.add("controller");
+        d["icon"] = "mdi:thermostat-cog";
+    });
+    stateSensor("room_temperature", "Room temperature (controller)", "room_temp", "°C", "temperature", nullptr,
+                false, AVAIL_GATEWAY);
+    stateSensor("room_target", "Room target (controller)", "room_target", "°C", "temperature",
+                "mdi:thermometer-check", false, AVAIL_GATEWAY);
     publishEntity("sensor", "last_command_age", "Last command age", AVAIL_GATEWAY, [&](JsonDocument& d) {
         d["state_topic"] = stateTopic;
         d["value_template"] = "{{ value_json.seconds_since_command }}";
@@ -238,6 +253,15 @@ void publishBoilerState() {
     doc["dhw_enabled"] = s.dhwEnabled;
     setFloat(doc, "control_setpoint", s.controlSetpoint);
     doc["failsafe"] = s.failsafeActive;
+    doc["control_source"] = s.controllerControl ? "controller" : "home_assistant";
+    ThermostatData room = getBLEData();
+    if (getCurrentConfig().bleEnabled && room.valid) {
+        doc["room_temp"] = room.currentTemp;
+        doc["room_target"] = room.targetTemp;
+    } else {
+        doc["room_temp"] = nullptr;
+        doc["room_target"] = nullptr;
+    }
     doc["seconds_since_command"] = s.secondsSinceCommand;
     setFloat(doc, "flow_temp", s.flowTemp);
     setFloat(doc, "return_temp", s.returnTemp);
