@@ -1,45 +1,45 @@
 # WirelessThermo
 
-A wireless thermostat system built with two ESP32 devices that communicate over Bluetooth Low Energy (BLE). One device handles the user interface and local temperature control, while the other provides network connectivity and remote management.
+A wireless thermostat for a gas boiler, built from two ESP32 devices:
 
-## System Overview
+- **Controller** (`wirelessthermo_controller/`): the wall thermostat. It has a touchscreen, measures the room temperature and humidity, and lets you set the target and the mode.
+- **Gateway** (`wirelessthermo_gateway/`): drives the boiler over **OpenTherm**, links to **Home Assistant** over WiFi/MQTT, and has a web UI. It talks to the controller over **Bluetooth Low Energy (BLE)**.
+
+## System overview
 
 ```
-┌─────────────────────────┐          BLE          ┌─────────────────────────┐
-│ wirelessthermo_controller│ ◄─────────────────────► │  wirelessthermo_gateway  │
-│                         │                         │                         │
-│  ESP32-S3               │  Service UUID:          │  ESP32-C3 (Lolin C3)    │
-│  3.5" Touchscreen       │  4fafc201-...914b       │  SSD1306 OLED           │
-│  DHT22 Sensor           │                         │  WiFi + MQTT            │
-│  Heating/Cooling Relay  │  Characteristic UUID:   │  Web UI (React)         │
-│  LVGL UI                │  beb5483e-...1b26a8     │  REST API               │
-└─────────────────────────┘                         └────────────┬────────────┘
-                                                                 │
-                                                          WiFi / MQTT
-                                                                 │
-                                                    ┌────────────▼────────────┐
-                                                    │   Home Network /        │
-                                                    │   Home Automation       │
-                                                    │   (Home Assistant, etc) │
-                                                    └─────────────────────────┘
+┌──────────────────────────┐        BLE         ┌──────────────────────────┐  OpenTherm  ┌────────────┐
+│ wirelessthermo_controller│ ◄────────────────► │  wirelessthermo_gateway  │ ◄─────────► │ Gas boiler │
+│                          │  room temp/hum,    │                          │   adapter   └────────────┘
+│ ESP32-S3 CrowPanel 3.5"  │  target, mode      │ ESP32 (WROOM-32U) or     │
+│ 480×320 touchscreen      │ ──────────────►    │ ESP32-C3 (Lolin C3 Mini) │
+│ LVGL UI (EEZ Studio)     │                    │ SSD1306 OLED (optional)  │
+│ BME280 / BMP280 (I2C)    │                    │ Web UI + REST API        │
+└──────────────────────────┘                    └────────────┬─────────────┘
+                                                             │ WiFi / MQTT
+                                                ┌────────────▼─────────────┐
+                                                │ Home Assistant           │
+                                                │ (MQTT Discovery)         │
+                                                └──────────────────────────┘
 ```
 
-## How Controller and Gateway Communicate
+## Who controls the heating
 
-The two devices use **Bluetooth Low Energy (BLE)** as their communication link:
+The gateway setting **Heating control** (`controlSource`) picks who decides whether the boiler heats:
 
-| Role | Device | BLE Function |
-|------|--------|--------------|
-| BLE Server (Peripheral) | wirelessthermo_controller (ESP32-S3) | Advertises a GATT service, exposes a read/write/notify characteristic with sensor data |
-| BLE Client (Central) | wirelessthermo_gateway (ESP32-C3) | Scans for the service UUID, connects, reads values, and subscribes to notifications |
+| Setting | Decides | How |
+|---|---|---|
+| **Home Assistant** (default) | Home Assistant | HA sends *Central heating* on/off and the *Flow setpoint* over MQTT. |
+| **Bluetooth controller** | the wall controller | The gateway heats from the controller's room temperature and target: on at 0.2 °C below the target, off at 0.2 °C above it. The flow temperature rises with how far the room is below the target (35 °C at the target, +10 °C per °C below it, at most 60 °C). |
 
-### Data Flow
+Either way there is a fail-safe: if the control source goes silent for 15 minutes, the gateway falls back to a low fixed flow setpoint. See the [gateway README](wirelessthermo_gateway/README.md) for the details, the MQTT topics and the Home Assistant entities.
 
-1. **Controller → Gateway (BLE notify):** The controller reads the DHT22 sensor and pushes temperature/humidity values to the BLE characteristic. The gateway receives these via BLE notifications.
-2. **Gateway → Network (MQTT publish):** The gateway forwards sensor readings and thermostat state to an MQTT broker under a configurable topic prefix (default: `wirelessthermo/`).
-3. **Network → Gateway → Controller (commands):** Remote commands received via MQTT (`wirelessthermo/command`) or the web API can be relayed back to the controller through BLE characteristic writes.
+## BLE link
 
-### BLE Service Definition
+| | Controller | Gateway |
+|---|---|---|
+| Role | Peripheral / GATT server, advertises as `WirelessThermo` | Central / client (NimBLE): scans for the service, connects, subscribes |
+| Enabled | always | **off by default** (`bleEnabled`); selecting *Bluetooth controller* turns it on |
 
 | Field | Value |
 |-------|-------|
@@ -47,76 +47,84 @@ The two devices use **Bluetooth Low Energy (BLE)** as their communication link:
 | Characteristic UUID | `beb5483e-36e1-4688-b7f5-ea07361b26a8` |
 | Properties | Read, Write, Notify |
 
-The characteristic supports bidirectional communication — the gateway reads/subscribes for sensor data, and writes commands back to the controller.
+**Controller → gateway** (notify, every 2 s, only while the controller has a sensor reading):
+
+```json
+{"temp":21.4,"hum":45,"target":22,"mode":1,"relay":1}
+```
+
+| Key | Meaning |
+|---|---|
+| `temp` | room temperature, °C, one decimal |
+| `hum` | relative humidity, %. Left out when there is none (e.g. a BMP280) |
+| `target` | target temperature, °C, whole degrees |
+| `mode` | 0 = off, 1 = heating, 2 = cooling |
+| `relay` | 1 while the controller calls for heat (same 0.2 °C margin as the gateway) |
+
+**Gateway → controller** (write): the controller accepts `{"target":N}` and/or `{"mode":N}`. The gateway has functions for this (`sendBLETargetTemp`, `sendBLEMode`), but nothing calls them yet, so the target and mode are set only on the controller.
 
 ## Subprojects
 
 | Directory | Description |
 |-----------|-------------|
-| [`wirelessthermo_controller/`](wirelessthermo_controller/) | Touchscreen thermostat unit — sensor reading, LVGL UI, local heating/cooling control |
-| [`wirelessthermo_gateway/`](wirelessthermo_gateway/) | Network gateway — WiFi, MQTT, embedded web interface, device configuration |
-| [`support/`](support/) | Reference implementations and prototypes (BLE controller/gateway examples, original CrowPanel code) |
+| [`wirelessthermo_controller/`](wirelessthermo_controller/) | Touchscreen thermostat: room sensor, LVGL UI, BLE server |
+| [`wirelessthermo_gateway/`](wirelessthermo_gateway/) | Boiler gateway: OpenTherm master, WiFi, MQTT + Home Assistant discovery, web UI, BLE client, firmware update over WiFi |
 
-## Technology Stack
+## Technology stack
 
-| Layer | Controller | Gateway |
+| | Controller | Gateway |
 |-------|--------|--------|
-| MCU | ESP32-S3 | ESP32-C3 |
+| MCU | ESP32-S3 (Elecrow CrowPanel ESP32 Terminal 3.5") | ESP32-WROOM-32U dev board (recommended) or ESP32-C3 Lolin C3 Mini |
 | Framework | Arduino (PlatformIO) | Arduino (PlatformIO) |
-| Communication | BLE Server | BLE Client + WiFi + MQTT |
-| Display | 3.5" ILI9488 TFT (LVGL) | 128×64 SSD1306 OLED |
-| Sensor | DHT22 (temp + humidity) | — (receives from controller) |
-| Storage | — | SPIFFS (JSON config) |
-| Web | — | Embedded React SPA |
-| Build Tool | PlatformIO | PlatformIO + Webpack (www/) |
+| Display | 3.5" ILI9488 SPI TFT, FT6236 touch, LVGL 8 (UI designed in EEZ Studio) | 128×64 SSD1306 OLED (optional) |
+| Sensor / I/O | BME280 or BMP280 on I2C | OpenTherm adapter |
+| Communication | BLE server | BLE client (NimBLE), WiFi, MQTT |
+| Storage | none | NVS (settings) |
+| Web | none | Embedded React SPA, REST API |
 
-## Network Integration
-
-The gateway connects the thermostat to your home network and automation:
-
-- **MQTT** — Publishes sensor data and subscribes to commands. Compatible with Home Assistant, Node-RED, and other MQTT-based systems.
-- **Web UI** — Browser-based interface for monitoring status and configuring WiFi/MQTT settings. Served directly from the ESP32-C3 on port 80.
-- **REST API** — Programmatic access to device configuration (`/api/config`) and status (`/api/status`).
-
-## Getting Started
+## Getting started
 
 ### Prerequisites
 
 - [PlatformIO](https://platformio.org/) (CLI or IDE plugin)
-- USB cables for flashing both devices
-- Node.js (only if modifying the web UI in `wirelessthermo_gateway/www/`)
+- USB cables for both boards
+- Node.js, only to change the gateway's web UI (`wirelessthermo_gateway/www/`)
 
-### First-Time Setup
+### 1. Flash the controller
 
-1. **Flash the controller:**
-   ```bash
-   cd wirelessthermo_controller
-   pio run -e esp32-s3-devkitc-1 -t upload
-   ```
+```bash
+cd wirelessthermo_controller
+pio run -e esp32-s3-devkitc-1 -t upload
+```
 
-2. **Build and flash the gateway:**
-   ```bash
-   cd wirelessthermo_gateway/www
-   npm install && npm run build:embed
-   cd ..
-   pio run -e lolin_c3_mini -t upload
-   ```
+If the upload says *No serial data received*, put the board in download mode: hold **BOOT**, tap **RST**, release **BOOT**, then upload again. The first attempt after that sometimes fails too; retry once.
 
-3. **Configure WiFi:** Connect to the `wirelessthermo` AP from your phone/laptop, open `http://192.168.4.1`, and enter your WiFi and MQTT credentials.
+Wire the room sensor to the board's I2C port (5 V, with a level shifter on the board). Use a BME280 module with its own regulator and level shifters. See the [controller README](wirelessthermo_controller/README.md).
 
-4. **Pair devices:** Once both are powered on, the gateway automatically scans for and connects to the controller's BLE service.
+### 2. Build and flash the gateway
 
-## Project Structure
+```bash
+cd wirelessthermo_gateway/www
+npm install && npm run build:embed
+cd ..
+pio run -e esp32dev -t upload     # or: -e lolin_c3_mini
+```
+
+Later updates can go over WiFi from the web UI (**Settings → Firmware update**).
+
+### 3. Set up the gateway
+
+1. Connect to the `wirelessthermo` access point (password `wirelessthermo`), open http://192.168.4.1, and enter your WiFi and MQTT settings.
+2. Home Assistant finds the gateway through MQTT Discovery as a device named **Boiler**.
+3. To let the wall controller run the heating, set **Heating control** to **Bluetooth controller** in the gateway's settings. That also turns BLE on, and the gateway then finds and connects to the controller by itself.
+
+## Project structure
 
 ```
 wirelessthermo/
-├── wirelessthermo_controller/    # Thermostat display unit (ESP32-S3)
-├── wirelessthermo_gateway/    # Network gateway (ESP32-C3)
-├── support/                  # Reference code and prototypes
-│   ├── esp32-s3-ble-gateway/  # BLE server example (ESP32-S3)
-│   ├── esp32-c3-ble-controller/  # BLE client example (ESP32-C3)
-│   └── CrowPanel_Terminal_3.5inch_SPI_Capacitive/  # Original display demo
-├── README.md                 # This file
+├── wirelessthermo_controller/   # Wall thermostat (ESP32-S3 CrowPanel)
+├── wirelessthermo_gateway/      # Boiler gateway (ESP32 / ESP32-C3)
+├── README.md                    # This file
 └── LICENSE
 ```
 

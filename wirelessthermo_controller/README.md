@@ -39,9 +39,10 @@ Touchscreen thermostat controller running on an ESP32-S3 with a 3.5" capacitive 
 └────────────┬────────────────────────┬────────────┘
              │                        │
      ┌───────▼───────┐       ┌───────▼────────┐
-     │  LVGL + UI    │       │  LovyanGFX     │
-     │  (ui_*.c)     │       │  (LGFX_Config) │
-     └───────┬───────┘       └────────────────┘
+     │  ui_adapter   │       │  LovyanGFX     │
+     │  + src/ui/    │       │  (LGFX_Config) │
+     │  (EEZ, LVGL)  │       └────────────────┘
+     └───────┬───────┘
              │
      ┌───────▼───────┐
      │  FT6236       │
@@ -53,39 +54,40 @@ Touchscreen thermostat controller running on an ESP32-S3 with a 3.5" capacitive 
 
 The sensor plugs into the board's I2C port (HY2.0-4P). The port runs at 5 V, with a level shifter to the ESP32's 3.3 V. Use a module with its own regulator and level shifters, e.g. the GY-BME280 5V board. Order from the GND side: GND, VCC, SDA, SCL. SDA and SCL cannot be told apart with a meter (both are pulled up to 5 V): if the screen shows `--°C`, swap them; a swap does no harm. The firmware looks for the sensor again every 10 s.
 
-### Thermostat Modes
+### Thermostat modes
 
-| Mode | Behavior |
+The room temperature is kept in tenths of a degree; the target is set in whole degrees (10–30 °C). Control uses the same 0.2 °C margin as the gateway, so the screen's status matches what the boiler does when the gateway runs the heating:
+
+| Mode | Behaviour |
 |------|----------|
-| Heating (1) | Activates relay when current temp < target |
-| Cooling (2) | Activates relay when current temp > target |
-| Off (0) | No automatic control |
+| Heat (1) | HEATING (relay on) from target − 0.2 °C, IDLE (relay off) from target + 0.2 °C; in between the last state holds |
+| Cool (2) | The mirror image. Only settable over BLE; the screen offers OFF and HEAT |
+| Off (0) | Relay off |
 
-Target temperature range: 10°C – 30°C, adjustable via on-screen buttons.
+With no sensor reading, the relay stays off and nothing is sent over BLE. Changing the mode starts from off.
 
 ## UI
 
-The interface was designed with SquareLine Studio (LVGL 8.3) and consists of:
+![Controller screen](docs/screen.png)
 
-- **Top Bar** — Bluetooth status icon, date/time display
-- **Thermostat Screen** — Current temperature, target temperature with +/- controls, humidity reading, mode status indicator
+The screen is designed in [EEZ Studio](https://www.envox.eu/studio/) (`eez_ui.eez-project`, LVGL 8.4). Its generated code is in `src/ui/`. `src/ui_adapter.cpp` connects it to the application: it fills in the values and handles the buttons. `main.cpp` only calls the adapter.
 
-Color-coded status: orange = heating, blue = cooling, green = idle, gray = off.
+- **Top bar:** Bluetooth icon (blue while the gateway is connected), humidity.
+- **Arc:** room temperature (one decimal) and target. Drag the arc to change the target. The arc's colour shows the status: orange heating, blue idle, grey off. The status text sits under the arc.
+- **MODE:** OFF / HEAT selector. The highlighted button is the current mode.
+- **TARGET:** − / + change the target by 1 °C.
+
+After changing the design in EEZ Studio, use *Build* to regenerate `src/ui/`. Widget names must stay as `ui_adapter.cpp` uses them (`objects.<name>`).
+
+## BLE
+
+The controller is a BLE peripheral advertising as `WirelessThermo`. Every 2 s it notifies `{"temp":21.4,"hum":45,"target":22,"mode":1,"relay":1}`. It accepts writes of `{"target":N}` / `{"mode":N}`. UUIDs and details are in the [root README](../README.md#ble-link).
 
 ## Desktop Simulator
 
-A native SDL2 simulator lets you develop and test the UI without hardware. It uses the same LVGL UI source files but replaces hardware I/O with SDL2 rendering and simulated sensor data.
+> **Currently broken:** `pio run -e simulator` doesn't build. `lv_conf.h` takes the tick from Arduino's `millis()`, and `main_simulator.cpp` still uses the old SquareLine widget names.
 
-```bash
-# Install SDL2 (Ubuntu/Debian)
-sudo apt install libsdl2-dev
-
-# Build and run
-pio run -e simulator
-./.pio/build/simulator/program
-```
-
-Mouse clicks simulate touch input. See `SIMULATOR_README.md` for full details.
+The SDL2 simulator in `src/main_simulator.cpp` (see `SIMULATOR_README.md`) was meant to run the UI on the desktop with mouse input.
 
 ## Build
 
@@ -102,39 +104,40 @@ pio run -e esp32-s3-devkitc-1 -t upload
 pio device monitor -b 115200
 ```
 
+If the upload says *No serial data received*, put the board in download mode: hold **BOOT**, tap **RST**, release **BOOT**, then upload again. The first attempt after that sometimes fails too; retry once.
+
 ## Dependencies
 
 | Library | Version | Purpose |
 |---------|---------|---------|
-| LVGL | ^8.3.6 | Graphics and UI framework |
+| LVGL | ^8.4.0 | Graphics and UI framework |
 | LovyanGFX | ^1.1.8 | Display driver (ILI9488 SPI) |
 | Adafruit BME280 Library | ^2.2.4 | BME280 temperature/humidity sensor |
 | Adafruit BMP280 Library | ^2.6.8 | BMP280 temperature sensor |
+| ArduinoJson | ^6.21.3 | BLE JSON messages |
 
 ## Project Structure
 
 ```
 wirelessthermo_controller/
 ├── include/
-│   ├── FT6236.h          # Touch controller driver
-│   ├── LGFX_Config.h     # Display SPI/panel configuration
-│   ├── ui.h              # UI declarations and globals
-│   ├── ui_comp*.h        # LVGL component headers
-│   ├── ui_events.h       # UI event declarations
-│   └── ui_helpers.h      # UI utility functions
+│   ├── ble.h              # BLE server: UUIDs, data/command structs
+│   ├── FT6236.h           # Touch controller driver
+│   ├── LGFX_Config.h      # Display SPI/panel configuration
+│   ├── room_sensor.h      # BME280/BMP280 detection and reading
+│   └── ui_adapter.h       # Interface between main.cpp and the UI
 ├── src/
-│   ├── main.cpp          # Hardware entry point (ESP32)
-│   ├── main_simulator.cpp # Desktop simulator entry point
-│   ├── FT6236.cpp        # Touch driver implementation
-│   ├── ui.c              # UI initialization and events
-│   ├── ui_ThermostatScreen.c  # Thermostat screen layout
-│   ├── ui_comp*.c        # LVGL custom components
-│   ├── ui_helpers.c      # UI utility implementations
-│   └── ui_img_*.c        # Embedded image assets
-├── platformio.ini        # Build configuration (hw + simulator)
-├── lv_conf.h             # LVGL library settings
-├── esp32-s3-devkitc-1-myboard.json  # Custom board definition
-├── THERMOSTAT_UI_README.md   # Detailed UI documentation
-├── SIMULATOR_README.md       # Simulator setup guide
-└── TOP_BAR_README.md         # Top bar component docs
+│   ├── main.cpp           # Hardware entry point: sensor, control, BLE
+│   ├── ble.cpp            # BLE server
+│   ├── room_sensor.cpp    # BME280/BMP280 on I2C
+│   ├── ui_adapter.cpp     # Fills the EEZ widgets, handles UI actions
+│   ├── FT6236.cpp         # Touch driver
+│   ├── main_simulator.cpp # Desktop simulator (broken, see above)
+│   └── ui/                # Generated by EEZ Studio: screens.c/h, actions.h, ...
+├── docs/screen.png        # Screenshot of the main screen
+├── eez_ui.eez-project     # EEZ Studio UI project
+├── platformio.ini         # Build configuration (hw + simulator)
+├── lv_conf.h              # LVGL library settings
+├── THERMOSTAT_UI_README.md, TOP_BAR_README.md  # Outdated: old SquareLine UI
+└── SIMULATOR_README.md    # Simulator setup guide
 ```

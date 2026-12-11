@@ -27,9 +27,15 @@ static void show_mode(int mode)
         return;
     }
     shown_mode = mode;
-    if (objects.mode_button_label) {
-        const char *text = mode == 1 ? "HEAT" : mode == 2 ? "COOL" : "OFF";
-        lv_label_set_text(objects.mode_button_label, text);
+    // OFF / HEAT work as a two-way selector: the highlighted one is the
+    // current mode. COOL (only reachable over BLE) highlights neither.
+    if (objects.mode_off_button) {
+        if (mode == 0) lv_obj_add_state(objects.mode_off_button, LV_STATE_CHECKED);
+        else lv_obj_clear_state(objects.mode_off_button, LV_STATE_CHECKED);
+    }
+    if (objects.mode_heat_button) {
+        if (mode == 1) lv_obj_add_state(objects.mode_heat_button, LV_STATE_CHECKED);
+        else lv_obj_clear_state(objects.mode_heat_button, LV_STATE_CHECKED);
     }
 }
 
@@ -42,7 +48,7 @@ static void show_target(int temp_celsius)
 
     if (objects.target_temperature_view) {
         char buf[16];
-        snprintf(buf, sizeof(buf), "%d°C", temp_celsius);
+        snprintf(buf, sizeof(buf), "Target %d°C", temp_celsius);
         lv_label_set_text(objects.target_temperature_view, buf);
     }
     if (objects.target_temperature_setter &&
@@ -145,6 +151,17 @@ void ui_adapter_set_status(ui_thermostat_status_t status)
     }
     lv_label_set_text(objects.status_view, text);
     lv_obj_set_style_text_color(objects.status_view, lv_color_hex(color), LV_PART_MAIN | LV_STATE_DEFAULT);
+
+    // The arc's filled part follows the status: orange while heating,
+    // blue when idle or cooling, grey when off
+    if (objects.target_temperature_setter) {
+        uint32_t arc = status == UI_STATUS_HEATING ? 0xFF6600
+                     : status == UI_STATUS_OFF     ? 0x6E6E6E
+                     : status == UI_STATUS_COOLING ? 0x0066FF
+                                                   : 0x51B3E9;
+        lv_obj_set_style_arc_color(objects.target_temperature_setter, lv_color_hex(arc),
+                                   LV_PART_INDICATOR | LV_STATE_DEFAULT);
+    }
 }
 
 void ui_adapter_set_bluetooth_status(bool connected)
@@ -198,12 +215,31 @@ extern "C" void action_target_temperature_changed(lv_event_t *e)
     show_target(target_temperature);
 }
 
-// The boiler can only heat, so the button toggles OFF <-> HEAT.
-// COOL (2) can still be set over BLE and is shown on the button.
-extern "C" void action_mode_button_clicked(lv_event_t *e)
+// Mode selector: the boiler can only heat, so the screen offers OFF and
+// HEAT. COOL (2) can still be set over BLE.
+extern "C" void action_mode_off_clicked(lv_event_t *e)
 {
     (void)e;
-    ui_adapter_set_mode(thermostat_mode == 0 ? 1 : 0);
+    ui_adapter_set_mode(0);
+}
+
+extern "C" void action_mode_heat_clicked(lv_event_t *e)
+{
+    (void)e;
+    ui_adapter_set_mode(1);
+}
+
+// -/+ buttons: 1 °C steps, clamped to the arc's range
+extern "C" void action_target_down_clicked(lv_event_t *e)
+{
+    (void)e;
+    ui_adapter_set_target_temp_value(target_temperature - 1);
+}
+
+extern "C" void action_target_up_clicked(lv_event_t *e)
+{
+    (void)e;
+    ui_adapter_set_target_temp_value(target_temperature + 1);
 }
 
 // --- LVGL Tick ---
