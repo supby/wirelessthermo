@@ -1,21 +1,14 @@
 #include <Arduino.h>
 #include <lvgl.h>
 #include <stdbool.h>
-#include <Adafruit_Sensor.h>
 #include "FT6236.h"
-#include "DHT.h"
+#include "room_sensor.h"
 #include "LGFX_Config.h"
 #include "ble.h"
 #include "ui_adapter.h"
 
 int led;
 const int i2c_touch_addr = TOUCH_I2C_ADD;
-
-#define DHTPIN 40     // Digital pin connected to the DHT sensor
-#define DHTTYPE DHT22   // DHT 22  (AM2302), AM2321
-
-// Initialize DHT20 sensor
-DHT dht(DHTPIN, DHTTYPE);
 
 #define SDA_FT6236 2
 #define SCL_FT6236 1
@@ -86,7 +79,6 @@ void setup()
 {
   Serial.begin( 115200 ); /* prepare for possible serial debug */
   
-  dht.begin();
 
   //IO口引脚
   pinMode(11, OUTPUT);
@@ -99,6 +91,8 @@ void setup()
   pinMode(LCD_BL, OUTPUT);
   digitalWrite(LCD_BL, HIGH);
   touch_init();
+  // Room sensor (BME280/BMP280) shares the I2C bus started by touch_init()
+  roomSensorBegin(Wire);
 
   lv_init();
   lv_disp_draw_buf_init( &draw_buf, buf, NULL, screenWidth * screenHeight / 5 );
@@ -133,41 +127,11 @@ const unsigned long BLE_UPDATE_INTERVAL = 2000;  // Send BLE data every 2 second
 // Track BLE connection state for UI updates
 static bool lastBLEConnected = false;
 
-// DHT22 needs >= 2 s between reads; keep the last good reading in between
-static unsigned long lastSensorRead = 0;
-const unsigned long SENSOR_READ_INTERVAL = 2500;
-static int current_temp = UI_VALUE_NONE;
-static int current_humidity = UI_VALUE_NONE;
-static uint8_t sensorFailures = 0;
-const uint8_t SENSOR_MAX_FAILURES = 5;  // ~12 s of failed reads -> show "--"
-
-static void readSensor()
-{
-  unsigned long now = millis();
-  if (lastSensorRead != 0 && now - lastSensorRead < SENSOR_READ_INTERVAL) {
-    return;
-  }
-  lastSensorRead = now;
-
-  float t = dht.readTemperature();
-  float h = dht.readHumidity();
-  // A failed read returns NaN; (int)NaN is garbage (about -2^31)
-  if (isnan(t) || isnan(h)) {
-    Serial.println("[DHT] read failed");
-    if (sensorFailures < SENSOR_MAX_FAILURES && ++sensorFailures == SENSOR_MAX_FAILURES) {
-      current_temp = UI_VALUE_NONE;
-      current_humidity = UI_VALUE_NONE;
-    }
-    return;
-  }
-  sensorFailures = 0;
-  current_temp = (int)lroundf(t);
-  current_humidity = (int)lroundf(h);
-}
-
 void loop()
 {
-  readSensor();
+  roomSensorLoop();
+  int current_temp = roomSensorTemperature();
+  int current_humidity = roomSensorHumidity();  // none with a BMP280
   bool sensorValid = current_temp != UI_VALUE_NONE;
   
   // Handle incoming BLE commands from gateway
