@@ -1,6 +1,6 @@
 # WirelessThermo Controller
 
-Touchscreen thermostat controller running on an ESP32-S3 with a 3.5" capacitive display. Reads temperature and humidity from a DHT22 sensor, displays a full thermostat UI built with LVGL, and controls a heating/cooling output based on user-defined target temperature.
+Touchscreen thermostat controller running on an ESP32-S3 with a 3.5" capacitive display. Reads temperature and humidity from a BME280 sensor (or temperature only from a BMP280), displays a full thermostat UI built with LVGL, and controls a heating/cooling output based on user-defined target temperature.
 
 ## Hardware
 
@@ -9,7 +9,7 @@ Touchscreen thermostat controller running on an ESP32-S3 with a 3.5" capacitive 
 | MCU | ESP32-S3 (CrowPanel Terminal 3.5" board) |
 | Display | 3.5" ILI9488 SPI TFT, 480×320 pixels |
 | Touch | FT6236 capacitive controller (I2C) |
-| Sensor | DHT22 on GPIO 40 (temperature + humidity) |
+| Sensor | BME280 (temperature + humidity) or BMP280 (temperature only) on the I2C port, address 0x76 or 0x77, detected automatically |
 | Output | GPIO 11 — heating/cooling relay or LED |
 | Backlight | GPIO 46 |
 
@@ -25,7 +25,7 @@ Touchscreen thermostat controller running on an ESP32-S3 with a 3.5" capacitive 
 | LCD BL | 46 |
 | Touch SDA | 2 |
 | Touch SCL | 1 |
-| DHT22 Data | 40 |
+| Sensor I2C (shared with touch) | SDA 2, SCL 1 |
 | Relay/LED | 11 |
 
 ## Architecture
@@ -34,7 +34,7 @@ Touchscreen thermostat controller running on an ESP32-S3 with a 3.5" capacitive 
 ┌─────────────────────────────────────────────────┐
 │                   main.cpp                       │
 │  setup(): HW init → LVGL init → UI init         │
-│  loop():  read DHT22 → update UI → control      │
+│  loop():  read BME280 → update UI → control     │
 │           relay → lv_timer_handler()             │
 └────────────┬────────────────────────┬────────────┘
              │                        │
@@ -48,6 +48,10 @@ Touchscreen thermostat controller running on an ESP32-S3 with a 3.5" capacitive 
      │  Touch Driver │
      └───────────────┘
 ```
+
+### Room sensor
+
+The sensor plugs into the board's I2C port (HY2.0-4P). The port runs at 5 V, with a level shifter to the ESP32's 3.3 V. Use a module with its own regulator and level shifters, e.g. the GY-BME280 5V board. Order from the GND side: GND, VCC, SDA, SCL. SDA and SCL cannot be told apart with a meter (both are pulled up to 5 V): if the screen shows `--°C`, swap them; a swap does no harm. The firmware looks for the sensor again every 10 s.
 
 ### Thermostat Modes
 
@@ -104,7 +108,8 @@ pio device monitor -b 115200
 |---------|---------|---------|
 | LVGL | ^8.3.6 | Graphics and UI framework |
 | LovyanGFX | ^1.1.8 | Display driver (ILI9488 SPI) |
-| DHT sensor library | ^1.4.4 | Temperature/humidity sensor |
+| Adafruit BME280 Library | ^2.2.4 | BME280 temperature/humidity sensor |
+| Adafruit BMP280 Library | ^2.6.8 | BMP280 temperature sensor |
 
 ## Project Structure
 

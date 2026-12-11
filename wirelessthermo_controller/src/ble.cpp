@@ -4,6 +4,7 @@
 #include <BLEUtils.h>
 #include <BLE2902.h>
 #include <ArduinoJson.h>
+#include "ui_adapter.h"
 
 // BLE objects
 static BLEServer* pServer = NULL;
@@ -122,7 +123,11 @@ void updateBLEData(const ThermostatData &data) {
     // Build JSON payload with thermostat data
     StaticJsonDocument<128> doc;
     doc["temp"] = data.currentTemp;
-    doc["hum"] = data.currentHumidity;
+    // No humidity (BMP280 or sensor failure): leave the key out rather
+    // than send a bogus value the gateway would forward to Home Assistant
+    if (data.currentHumidity != UI_VALUE_NONE) {
+        doc["hum"] = data.currentHumidity;
+    }
     doc["target"] = data.targetTemp;
     doc["mode"] = data.mode;
     doc["relay"] = data.relayActive ? 1 : 0;
