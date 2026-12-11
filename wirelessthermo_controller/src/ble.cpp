@@ -122,7 +122,10 @@ void updateBLEData(const ThermostatData &data) {
 
     // Build JSON payload with thermostat data
     StaticJsonDocument<128> doc;
-    doc["temp"] = data.currentTemp;
+    // One decimal, e.g. "temp":21.4. Dividing a whole number of tenths by
+    // 10.0 (a double) serialises cleanly; a float 21.4f would print as
+    // 21.39999962.
+    doc["temp"] = data.currentTempTenths / 10.0;
     // No humidity (BMP280 or sensor failure): leave the key out rather
     // than send a bogus value the gateway would forward to Home Assistant
     if (data.currentHumidity != UI_VALUE_NONE) {

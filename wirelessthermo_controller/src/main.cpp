@@ -130,9 +130,9 @@ static bool lastBLEConnected = false;
 void loop()
 {
   roomSensorLoop();
-  int current_temp = roomSensorTemperature();
+  int current_temp_tenths = roomSensorTemperatureTenths();  // 214 = 21.4 °C
   int current_humidity = roomSensorHumidity();  // none with a BMP280
-  bool sensorValid = current_temp != UI_VALUE_NONE;
+  bool sensorValid = current_temp_tenths != UI_VALUE_NONE;
   
   // Handle incoming BLE commands from gateway
   if (hasBLECommand()) {
@@ -153,7 +153,7 @@ void loop()
   }
 
   // Update thermostat screen
-  ui_adapter_set_current_temp(current_temp);
+  ui_adapter_set_current_temp_tenths(current_temp_tenths);
   ui_adapter_set_humidity(current_humidity);
 
   // Thermostat control logic
@@ -165,7 +165,7 @@ void loop()
     digitalWrite(11, LOW);
     ui_adapter_set_status(thermostat_mode == 0 ? UI_STATUS_OFF : UI_STATUS_IDLE);
   } else if(thermostat_mode == 1) { // Heating mode
-    if(current_temp < target_temperature) {
+    if(current_temp_tenths < target_temperature * 10) {
       digitalWrite(11, HIGH);
       led = 1;
       relayActive = true;
@@ -175,7 +175,7 @@ void loop()
       ui_adapter_set_status(UI_STATUS_IDLE);
     }
   } else if(thermostat_mode == 2) { // Cooling mode
-    if(current_temp > target_temperature) {
+    if(current_temp_tenths > target_temperature * 10) {
       digitalWrite(11, HIGH);
       led = 1;
       relayActive = true;
@@ -195,7 +195,7 @@ void loop()
   if (sensorValid && now - lastBLEUpdate >= BLE_UPDATE_INTERVAL) {
     lastBLEUpdate = now;
     ThermostatData data = {
-      .currentTemp = current_temp,
+      .currentTempTenths = current_temp_tenths,
       .currentHumidity = current_humidity,
       .targetTemp = target_temperature,
       .mode = thermostat_mode,

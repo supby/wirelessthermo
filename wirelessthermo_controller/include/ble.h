@@ -11,8 +11,8 @@
 
 // Data structure sent over BLE (as JSON in the characteristic)
 struct ThermostatData {
-    int currentTemp;
-    int currentHumidity;
+    int currentTempTenths;  // tenths of °C (214 = 21.4); sent as "temp":21.4
+    int currentHumidity;    // %RH, or UI_VALUE_NONE (then "hum" is left out)
     int targetTemp;
     int mode;          // 0=off, 1=heating, 2=cooling
     bool relayActive;

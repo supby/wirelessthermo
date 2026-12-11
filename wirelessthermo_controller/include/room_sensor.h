@@ -25,9 +25,10 @@ void roomSensorLoop();
 
 RoomSensorType roomSensorType();
 
-// Whole °C / %RH, or UI_VALUE_NONE (see ui_adapter.h) when there is no
-// reading. Humidity is always UI_VALUE_NONE with a BMP280.
-int roomSensorTemperature();
+// Temperature in tenths of °C (214 = 21.4 °C), humidity in whole %RH.
+// UI_VALUE_NONE (see ui_adapter.h) when there is no reading; humidity is
+// always UI_VALUE_NONE with a BMP280.
+int roomSensorTemperatureTenths();
 int roomSensorHumidity();
 
 #endif
