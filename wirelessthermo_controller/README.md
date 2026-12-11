@@ -144,3 +144,14 @@ wirelessthermo_controller/
 ├── THERMOSTAT_UI_README.md, TOP_BAR_README.md  # Outdated: old SquareLine UI
 └── SIMULATOR_README.md    # Simulator setup guide
 ```
+
+## Credits
+
+These board support files come from Elecrow's example project for the CrowPanel Terminal 3.5" board. They are not original work of this project and are not covered by its MIT license:
+
+| File | Purpose |
+|------|---------|
+| `src/FT6236.cpp`, `include/FT6236.h` | FT6236 touch controller driver |
+| `include/LGFX_Config.h` | LovyanGFX display configuration |
+| `esp32-s3-devkitc-1-myboard.json` | PlatformIO board definition |
+| `lv_conf.h` | LVGL configuration (two settings changed) |
