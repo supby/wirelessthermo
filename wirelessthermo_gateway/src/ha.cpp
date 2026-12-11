@@ -226,7 +226,7 @@ static void setFloat(JsonDocument& doc, const char* key, float v) {
     if (isnan(v)) {
         doc[key] = nullptr;
     } else {
-        doc[key] = roundf(v * 10.0f) / 10.0f;
+        doc[key] = round(v * 10.0) / 10.0;  // as double: 23.4f would print as 23.39999962
     }
 }
 

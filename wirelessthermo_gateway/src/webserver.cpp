@@ -244,11 +244,14 @@ void handleStatusGet() {
   doc["bleConnected"] = isBLEConnected();
   if (room.valid) {
     // missing values (NAN) become null: NaN is not valid JSON
-    if (isnan(room.currentTemp)) doc["temperature"] = nullptr; else doc["temperature"] = roundf(room.currentTemp * 10) / 10;
-    if (isnan(room.currentHumidity)) doc["humidity"] = nullptr; else doc["humidity"] = roundf(room.currentHumidity);
-    if (isnan(room.targetTemp)) doc["roomTarget"] = nullptr; else doc["roomTarget"] = roundf(room.targetTemp * 10) / 10;
+    // as double: a float like 23.4f would print as 23.39999962
+    if (isnan(room.currentTemp)) doc["temperature"] = nullptr; else doc["temperature"] = round(room.currentTemp * 10.0) / 10.0;
+    if (isnan(room.currentHumidity)) doc["humidity"] = nullptr; else doc["humidity"] = round((double)room.currentHumidity);
+    if (isnan(room.targetTemp)) doc["roomTarget"] = nullptr; else doc["roomTarget"] = round(room.targetTemp * 10.0) / 10.0;
+    doc["roomMode"] = room.mode == 1 ? "heating" : room.mode == 2 ? "cooling" : "off";
   } else {
     doc["roomTarget"] = nullptr;
+    doc["roomMode"] = nullptr;
     doc["temperature"] = nullptr;
     doc["humidity"] = nullptr;
   }
@@ -266,7 +269,7 @@ void handleStatusGet() {
   BoilerState b = getBoilerState();
   JsonObject boiler = doc.createNestedObject("boiler");
   auto setF = [](JsonObject o, const char* k, float v) {
-    if (isnan(v)) o[k] = nullptr; else o[k] = roundf(v * 10.0f) / 10.0f;
+    if (isnan(v)) o[k] = nullptr; else o[k] = round(v * 10.0) / 10.0;
   };
   boiler["otOnline"] = b.otOnline;
   boiler["chRequested"] = b.chRequested;

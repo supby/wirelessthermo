@@ -93,6 +93,8 @@ app.get('/api/status', (req, res) => {
   statusData.uptimeSeconds = Math.round((Date.now() - bootTime) / 1000);
   statusData.ota = { ...mockOta, updatePasswordSet: mockData.updatePasswordSet };
   statusData.controlSource = mockData.controlSource;
+  statusData.roomTarget = 22;
+  statusData.roomMode = 'heating';
   statusData.bleEnabled = mockData.bleEnabled;
   statusData.boiler = { ...mockStatus.boiler, controlSource: mockData.controlSource,
     setpointRequested: mockData.controlSource === 'ble'
