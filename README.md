@@ -134,4 +134,4 @@ wirelessthermo/
 
 ## License
 
-See [LICENSE](LICENSE) for details.
+See [LICENSE](LICENSE) for details. A few board support files in the controller come from Elecrow's CrowPanel example code: see [Credits](wirelessthermo_controller/README.md#credits).
