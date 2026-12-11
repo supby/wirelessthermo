@@ -5,6 +5,10 @@ A wireless thermostat for a gas boiler, built from two ESP32 devices:
 - **Controller** (`wirelessthermo_controller/`): the wall thermostat. It has a touchscreen, measures the room temperature and humidity, and lets you set the target and the mode.
 - **Gateway** (`wirelessthermo_gateway/`): drives the boiler over **OpenTherm**, links to **Home Assistant** over WiFi/MQTT, and has a web UI. It talks to the controller over **Bluetooth Low Energy (BLE)**.
 
+![Controller screen: heating, idle, off](wirelessthermo_controller/docs/screens-overview.png)
+
+*The wall controller's screen: heating (room below target), idle (target reached), off (no sensor reading yet).*
+
 ## System overview
 
 ```
