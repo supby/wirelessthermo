@@ -9,10 +9,12 @@
 // Control model (config controlSource):
 //  - "ha": Home Assistant decides CH on/off and the flow-water setpoint and
 //    sends them over MQTT. The gateway only executes them.
-//  - "ble": the wireless thermostat controller decides: CH is on while it
-//    is in heating mode with its relay on, at the flow setpoint
-//    bleFlowSetpoint. HA's CH and setpoint commands are ignored; hot water
-//    stays under HA control.
+//  - "ble": the gateway heats from the wireless thermostat controller's
+//    room temperature and target (controller in heating mode): CH on at
+//    0.2 °C below the target, off at 0.2 °C above. The flow setpoint is
+//    bleFlowMin + bleFlowGain x (target - room), at most bleFlowMax.
+//    HA's CH and setpoint commands are ignored; hot water stays under HA
+//    control.
 // Either way the gateway keeps the OpenTherm bus busy (a status frame
 // every second).
 //

@@ -256,8 +256,8 @@ void publishBoilerState() {
     doc["control_source"] = s.controllerControl ? "controller" : "home_assistant";
     ThermostatData room = getBLEData();
     if (getCurrentConfig().bleEnabled && room.valid) {
-        doc["room_temp"] = room.currentTemp;
-        doc["room_target"] = room.targetTemp;
+        setFloat(doc, "room_temp", room.currentTemp);
+        setFloat(doc, "room_target", room.targetTemp);
     } else {
         doc["room_temp"] = nullptr;
         doc["room_target"] = nullptr;

@@ -28,7 +28,20 @@ static int failsafeTimeoutMin = 15;
 static float failsafeSetpoint = 40.0f;
 static float configMaxSetpoint = 75.0f;
 static bool controllerMode = false;      // controlSource == "ble"
-static float controllerFlowSetpoint = 55.0f;
+static float flowMin = 35.0f;            // controller mode: flow at the target
+static float flowMax = 60.0f;            //   ... upper limit
+static float flowGain = 10.0f;           //   ... °C of flow per °C the room is below target
+static const float ROOM_HYSTERESIS = 0.2f;  // heat from target-0.2 °C until target+0.2 °C
+
+// Controller mode: flow setpoint from how far the room is below its target,
+// rounded to 0.5 °C so sensor noise doesn't move it on every reading
+static float flowForRoom(float room, float target) {
+    float below = target - room;
+    if (below < 0.0f) below = 0.0f;
+    float sp = flowMin + flowGain * below;
+    if (sp > flowMax) sp = flowMax;
+    return roundf(sp * 2.0f) / 2.0f;
+}
 
 // Read-only data IDs polled round-robin, two per cycle
 struct PollItem {
@@ -93,15 +106,26 @@ static void updateEffective() {
     if (controllerMode) {
         unsigned long ageMs = room.valid ? now - room.lastUpdateMs : 0;
         st.secondsSinceCommand = ageMs / 1000;
-        st.failsafeActive = !room.valid || ageMs > timeoutMs;
+        bool readings = !isnan(room.currentTemp) && !isnan(room.targetTemp);
+        st.failsafeActive = !room.valid || ageMs > timeoutMs || !readings;
         if (!st.failsafeActive) {
-            bool demand = room.mode == 1 && room.relayActive;
+            // The gateway decides itself, with a margin around the target
+            // (the controller's own relay has none, which makes the boiler
+            // short-cycle). Inside the margin the last decision holds.
+            bool demand = st.chRequested;
+            if (room.mode != 1) {
+                demand = false;  // controller off or cooling
+            } else if (room.currentTemp <= room.targetTemp - ROOM_HYSTERESIS) {
+                demand = true;
+            } else if (room.currentTemp >= room.targetTemp + ROOM_HYSTERESIS) {
+                demand = false;
+            }
+            st.setpointRequested = flowForRoom(room.currentTemp, room.targetTemp);
             if (demand != st.chRequested) {
-                LOG_INFO_F("Controller %s heat (room %d C, target %d C)", demand ? "calls for" : "stopped calling for",
-                           room.currentTemp, room.targetTemp);
+                LOG_INFO_F("Heat %s: room %.1f C, target %.1f C, flow %.1f C", demand ? "ON" : "OFF",
+                           room.currentTemp, room.targetTemp, st.setpointRequested);
             }
             st.chRequested = demand;
-            st.setpointRequested = controllerFlowSetpoint;
         }
     } else {
         st.secondsSinceCommand = haveCommand ? (now - lastCommandMs) / 1000 : 0;
@@ -215,7 +239,9 @@ void initBoiler() {
     configMaxSetpoint = constrain(cfg.chMaxSetpoint, MIN_SETPOINT, 90.0f);
     if (failsafeSetpoint > 0.0f && failsafeSetpoint < MIN_SETPOINT) failsafeSetpoint = MIN_SETPOINT;
     controllerMode = cfg.controlSource == "ble";
-    controllerFlowSetpoint = cfg.bleFlowSetpoint;
+    flowMin = constrain(cfg.bleFlowMin, MIN_SETPOINT, 90.0f);
+    flowMax = constrain(cfg.bleFlowMax, flowMin, 90.0f);
+    flowGain = constrain(cfg.bleFlowGain, 0.0f, 50.0f);
     if (controllerMode && !cfg.bleEnabled) {
         LOG_ERROR("Control source is the BLE controller but BLE is disabled: staying in fail-safe");
     }

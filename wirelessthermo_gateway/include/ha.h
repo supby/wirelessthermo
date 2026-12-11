@@ -17,7 +17,7 @@
 
 #define HA_DISCOVERY_PREFIX "homeassistant"
 #ifndef FIRMWARE_VERSION
-#define FIRMWARE_VERSION "1.4.0"
+#define FIRMWARE_VERSION "1.5.0"
 #endif
 
 // Device model shown in Home Assistant and on the status page.

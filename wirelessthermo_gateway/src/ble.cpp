@@ -19,7 +19,7 @@ static volatile bool scanning = false;
 static bool initialized = false;
 
 // Latest received thermostat data
-static ThermostatData latestData = {0, 0, 0, 0, false, false, 0};
+static ThermostatData latestData = {NAN, NAN, NAN, 0, false, false, 0};
 
 // Reconnection timing
 static unsigned long lastScanAttempt = 0;
@@ -50,9 +50,10 @@ static void notifyCallback(
         return;
     }
 
-    latestData.currentTemp = doc["temp"] | 0;
-    latestData.currentHumidity = doc["hum"] | 0;
-    latestData.targetTemp = doc["target"] | 0;
+    // Whole degrees or tenths; a missing (or null) value stays unknown
+    latestData.currentTemp = doc["temp"] | NAN;
+    latestData.currentHumidity = doc["hum"] | NAN;
+    latestData.targetTemp = doc["target"] | NAN;
     latestData.mode = doc["mode"] | 0;
     latestData.relayActive = (doc["relay"] | 0) == 1;
     latestData.lastUpdateMs = millis();
