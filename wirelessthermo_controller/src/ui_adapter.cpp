@@ -12,7 +12,7 @@ static int thermostat_mode = 0; // 0=off, 1=heating, 2=cooling
 // Last values shown, so labels are only redrawn when something changes
 // (main loop calls the setters every ~5 ms).
 static const int UNSET = -32768;
-static int shown_current_temp = UNSET;
+static int shown_current_temp_tenths = UNSET;
 static int shown_target_temp = UNSET;
 static int shown_humidity = UNSET;
 static int shown_status = UNSET;
@@ -82,19 +82,21 @@ void ui_adapter_init(void)
 
 // --- Display Updates ---
 
-void ui_adapter_set_current_temp(int temp_celsius)
+void ui_adapter_set_current_temp_tenths(int temp_tenths)
 {
-    if (temp_celsius == shown_current_temp) {
+    if (temp_tenths == shown_current_temp_tenths) {
         return;
     }
-    shown_current_temp = temp_celsius;
+    shown_current_temp_tenths = temp_tenths;
 
     if (objects.current_temperature_view) {
         char buf[16];
-        if (temp_celsius == UI_VALUE_NONE) {
+        if (temp_tenths == UI_VALUE_NONE) {
             snprintf(buf, sizeof(buf), "--°C");
         } else {
-            snprintf(buf, sizeof(buf), "%d°C", temp_celsius);
+            // Sign handled separately so -0.5 shows as "-0.5", not "0.5"
+            int a = temp_tenths < 0 ? -temp_tenths : temp_tenths;
+            snprintf(buf, sizeof(buf), "%s%d.%d°C", temp_tenths < 0 ? "-" : "", a / 10, a % 10);
         }
         lv_label_set_text(objects.current_temperature_view, buf);
     }

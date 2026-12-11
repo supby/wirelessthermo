@@ -29,8 +29,8 @@ void ui_adapter_init(void);
 
 // --- Display Updates ---
 
-/** Update current temperature display */
-void ui_adapter_set_current_temp(int temp_celsius);
+/** Update current temperature display, in tenths of °C (214 -> "21.4°C") */
+void ui_adapter_set_current_temp_tenths(int temp_tenths);
 
 /** Update humidity display */
 void ui_adapter_set_humidity(int humidity_percent);

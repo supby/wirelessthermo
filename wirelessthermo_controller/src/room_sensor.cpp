@@ -24,7 +24,7 @@ static unsigned long lastRead = 0;
 static unsigned long lastDetect = 0;
 static bool detectedOnce = false;
 static uint8_t failures = 0;
-static int temperature = UI_VALUE_NONE;
+static int temperatureTenths = UI_VALUE_NONE;
 static int humidity = UI_VALUE_NONE;
 
 static int readChipId(uint8_t addr)
@@ -82,7 +82,7 @@ static void lose()
 {
     Serial.println("[SENSOR] sensor lost, will look for it again");
     type = ROOM_SENSOR_NONE;
-    temperature = UI_VALUE_NONE;
+    temperatureTenths = UI_VALUE_NONE;
     humidity = UI_VALUE_NONE;
     failures = 0;
 }
@@ -142,7 +142,7 @@ void roomSensorLoop()
     }
 
     failures = 0;
-    temperature = (int)lroundf(t);
+    temperatureTenths = (int)lroundf(t * 10.0f);
     humidity = type == ROOM_SENSOR_BME280 ? (int)lroundf(h) : UI_VALUE_NONE;
 }
 
@@ -151,9 +151,9 @@ RoomSensorType roomSensorType()
     return type;
 }
 
-int roomSensorTemperature()
+int roomSensorTemperatureTenths()
 {
-    return temperature;
+    return temperatureTenths;
 }
 
 int roomSensorHumidity()
