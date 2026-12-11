@@ -247,14 +247,30 @@ function Settings() {
             {(config.controlSource || 'ha') === 'ble' ? (
               <>
                 <div className="form-group">
-                  <label htmlFor="bleFlowSetpoint">Flow setpoint while the controller calls for heat (°C):</label>
-                  <input type="number" id="bleFlowSetpoint" name="bleFlowSetpoint" value={config.bleFlowSetpoint ?? 55}
+                  <label htmlFor="bleFlowMin">Flow temperature at the target (°C):</label>
+                  <input type="number" id="bleFlowMin" name="bleFlowMin" value={config.bleFlowMin ?? 35}
+                    onChange={handleChange} className="form-control" min="20" max="90" step="0.5" />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="bleFlowGain">Flow increase per °C the room is below target (°C):</label>
+                  <input type="number" id="bleFlowGain" name="bleFlowGain" value={config.bleFlowGain ?? 10}
+                    onChange={handleChange} className="form-control" min="0" max="50" step="0.5" />
+                </div>
+                <div className="form-group">
+                  <label htmlFor="bleFlowMax">Maximum flow temperature (°C):</label>
+                  <input type="number" id="bleFlowMax" name="bleFlowMax" value={config.bleFlowMax ?? 60}
                     onChange={handleChange} className="form-control" min="20" max="90" step="0.5" />
                 </div>
                 <p className="form-hint">
-                  The boiler heats while the controller is in heating mode and its room temperature is below its
-                  target. Home Assistant's heating switch and setpoint are ignored; hot water stays under Home
-                  Assistant control. Bluetooth is turned on.
+                  The gateway heats while the controller is in heating mode: from 0.2 °C below its target until
+                  0.2 °C above. The further the room is below the target, the hotter the flow
+                  {(() => {
+                    const min = Number(config.bleFlowMin ?? 35), gain = Number(config.bleFlowGain ?? 10), max = Number(config.bleFlowMax ?? 60);
+                    const f = (d) => Math.min(max, min + gain * d);
+                    return ` (now: ${f(0)} °C at the target, ${f(1)} °C at 1 °C below, ${f(2)} °C at 2 °C below)`;
+                  })()}.
+                  Home Assistant's heating switch and setpoint are ignored; hot water stays under Home Assistant
+                  control. Bluetooth is turned on.
                 </p>
               </>
             ) : (

@@ -176,6 +176,13 @@ function Status() {
             </div>
             
             <div className="status-item">
+              <div className="status-label">Room target</div>
+              <div className="status-value">
+                {status.roomTarget ?? '—'}°C{status.roomMode ? ` (controller: ${status.roomMode})` : ''}
+              </div>
+            </div>
+
+            <div className="status-item">
               <div className="status-label">Humidity</div>
               <div className="status-value highlight">{status.humidity ?? '—'}%</div>
             </div>

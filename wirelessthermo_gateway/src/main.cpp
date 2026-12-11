@@ -129,16 +129,22 @@ void loop() {
       if (data.valid) {
         // Publish temperature
         char payload[16];
-        snprintf(payload, sizeof(payload), "%d", data.currentTemp);
-        publishMessage("temperature", payload);
+        if (!isnan(data.currentTemp)) {
+          snprintf(payload, sizeof(payload), "%.1f", data.currentTemp);
+          publishMessage("temperature", payload);
+        }
 
-        // Publish humidity
-        snprintf(payload, sizeof(payload), "%d", data.currentHumidity);
-        publishMessage("humidity", payload);
+        // Publish humidity (a BMP280 has none)
+        if (!isnan(data.currentHumidity)) {
+          snprintf(payload, sizeof(payload), "%.0f", data.currentHumidity);
+          publishMessage("humidity", payload);
+        }
 
         // Publish target temperature
-        snprintf(payload, sizeof(payload), "%d", data.targetTemp);
-        publishMessage("target", payload);
+        if (!isnan(data.targetTemp)) {
+          snprintf(payload, sizeof(payload), "%.1f", data.targetTemp);
+          publishMessage("target", payload);
+        }
 
         // Publish mode
         const char* modeStr = data.mode == 1 ? "heating" : data.mode == 2 ? "cooling" : "off";

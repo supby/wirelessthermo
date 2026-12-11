@@ -10,10 +10,12 @@
 #define BLE_DEVICE_NAME "WirelessThermo_GW"
 
 // Data structure received from the thermostat controller via BLE notifications
+// Temperatures may carry decimals (e.g. 21.4); a value the controller
+// leaves out is NAN (a BMP280 has no humidity, for example).
 struct ThermostatData {
-    int currentTemp;
-    int currentHumidity;
-    int targetTemp;
+    float currentTemp;
+    float currentHumidity;
+    float targetTemp;
     int mode;          // 0=off, 1=heating, 2=cooling
     bool relayActive;
     bool valid;        // true if data has been received at least once

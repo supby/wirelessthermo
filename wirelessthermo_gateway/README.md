@@ -91,7 +91,10 @@ The OpenTherm adapter here is an Ihor Melnyk / DIYLESS master shield in D1-mini 
 The setting **Heating control** (`controlSource`) chooses who decides **whether** to heat:
 
 - **Home Assistant** (`ha`, default): HA decides whether to heat and **what flow-water setpoint** to use (e.g. from the radiator valves' `pi_heating_demand`) and sends it over MQTT.
-- **Bluetooth controller** (`ble`): the wireless thermostat decides. Central heating is on while the controller is in heating mode with its relay on (room temperature below its target), at the flow setpoint `bleFlowSetpoint` (default 55 °C). HA's *Central heating* switch and *Flow setpoint* commands are ignored (and logged). *Hot water* stays under HA control. Choosing this turns BLE on.
+- **Bluetooth controller** (`ble`): the gateway heats from the wireless thermostat's room temperature and target (sent over BLE, whole degrees or tenths). HA's *Central heating* switch and *Flow setpoint* commands are ignored (and logged). *Hot water* stays under HA control. Choosing this turns BLE on.
+  - **When:** while the controller is in heating mode, heating starts at 0.2 °C below the target and stops at 0.2 °C above it. In between, the last decision holds. The controller's own relay is not used: it has no margin, which would make the boiler short-cycle.
+  - **Flow temperature:** `bleFlowMin + bleFlowGain × (target − room)`, at most `bleFlowMax`, rounded to 0.5 °C. With the defaults (35 °C, 10 °C per °C, 60 °C): 35 °C at the target, 45 °C at 1 °C below, 55 °C at 2 °C below, 60 °C from 2.5 °C below. Near the target the boiler runs cool and at low power instead of switching on and off.
+  - Controller off or in cooling mode: no heating. A reading without temperature or target counts as no data (fail-safe).
 
 `sensor.boiler_control_source` shows which one is in charge. Either way the gateway only executes the decision:
 
@@ -145,7 +148,7 @@ Default topic prefix: `wirelessthermo`
  "control_source":"home_assistant","room_temp":21,"room_target":22}
 ```
 
-`*_requested` is what the control source asked for (HA, or the controller's heat demand and `bleFlowSetpoint`). `room_temp` / `room_target` are the controller's readings over BLE (`null` without BLE data); `seconds_since_command` counts from the last HA command, or the last controller update in controller mode. `ch_enabled` / `control_setpoint` is what is actually sent to the boiler, after the fail-safe and clamping. Unknown values are `null`.
+`*_requested` is what the control source asked for (HA, or the gateway's own decision and flow temperature from the controller's readings). `room_temp` / `room_target` are the controller's readings over BLE (`null` without BLE data); `seconds_since_command` counts from the last HA command, or the last controller update in controller mode. `ch_enabled` / `control_setpoint` is what is actually sent to the boiler, after the fail-safe and clamping. Unknown values are `null`.
 
 ## Home Assistant entities
 
@@ -214,7 +217,9 @@ Names below are the JSON fields of `/api/config`; the NVS keys are shortened to 
 | `chMaxSetpoint` | `75` | Max flow setpoint, °C |
 | `failsafeTimeoutMin` | `15` | Minutes without a command from the control source before the fail-safe (1–1440) |
 | `controlSource` | `ha` | Who controls central heating: `ha` (Home Assistant) or `ble` (Bluetooth controller; forces `bleEnabled`) |
-| `bleFlowSetpoint` | `55` | Flow setpoint while the controller calls for heat, °C (20–90) |
+| `bleFlowMin` | `35` | Controller mode: flow temperature at the target, °C (20–90) |
+| `bleFlowGain` | `10` | Controller mode: °C of flow per °C the room is below target (0–50) |
+| `bleFlowMax` | `60` | Controller mode: highest flow temperature, °C (≥ `bleFlowMin`, ≤ 90; `chMaxSetpoint` still applies) |
 | `failsafeSetpoint` | `40` | Fail-safe flow setpoint, °C; `0` = CH off |
 | `bleEnabled` | `false` | BLE link to the wireless thermostat. When off, Bluetooth is never started and its memory is released (free heap ~191 kB; with BLE on ~130 kB). BLE uses the NimBLE stack: the Arduino core's Bluedroid library it replaced leaked ~4 kB/h while scanning |
 | `updatePassword` | not set | Firmware update password (at least 6 characters). Write-only: stored as a SHA-256 hash, `/api/config` returns only `updatePasswordSet`. Changing it needs `currentUpdatePassword` |

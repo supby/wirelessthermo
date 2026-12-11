@@ -38,7 +38,9 @@ void handleConfigGet() {
     doc["failsafeSetpoint"] = config.failsafeSetpoint;
     doc["bleEnabled"] = config.bleEnabled;
     doc["controlSource"] = config.controlSource;
-    doc["bleFlowSetpoint"] = config.bleFlowSetpoint;
+    doc["bleFlowMin"] = config.bleFlowMin;
+    doc["bleFlowMax"] = config.bleFlowMax;
+    doc["bleFlowGain"] = config.bleFlowGain;
     doc["updatePasswordSet"] = hasUpdatePassword();  // the password itself is never sent
     
     String response;
@@ -124,13 +126,17 @@ void handleConfigPost() {
       }
       config.controlSource = src;
     }
-    if (doc.containsKey("bleFlowSetpoint")) {
-      float sp = doc["bleFlowSetpoint"].as<float>();
-      if (isnan(sp) || sp < 20.0f || sp > 90.0f) {
-        server.send(400, "application/json", "{\"status\":\"error\",\"message\":\"Controller flow setpoint must be 20-90 C\"}");
-        return;
-      }
-      config.bleFlowSetpoint = sp;
+    if (doc.containsKey("bleFlowMin")) config.bleFlowMin = doc["bleFlowMin"].as<float>();
+    if (doc.containsKey("bleFlowMax")) config.bleFlowMax = doc["bleFlowMax"].as<float>();
+    if (doc.containsKey("bleFlowGain")) config.bleFlowGain = doc["bleFlowGain"].as<float>();
+    if (isnan(config.bleFlowMin) || isnan(config.bleFlowMax) || config.bleFlowMin < 20.0f ||
+        config.bleFlowMax > 90.0f || config.bleFlowMin > config.bleFlowMax) {
+      server.send(400, "application/json", "{\"status\":\"error\",\"message\":\"Controller flow range must be 20-90 C, minimum not above maximum\"}");
+      return;
+    }
+    if (isnan(config.bleFlowGain) || config.bleFlowGain < 0.0f || config.bleFlowGain > 50.0f) {
+      server.send(400, "application/json", "{\"status\":\"error\",\"message\":\"Flow per degree must be 0-50\"}");
+      return;
     }
     // The controller can only be in control over BLE
     if (config.controlSource == "ble") {
@@ -237,9 +243,15 @@ void handleStatusGet() {
   doc["controlSource"] = getCurrentConfig().controlSource;
   doc["bleConnected"] = isBLEConnected();
   if (room.valid) {
-    doc["temperature"] = room.currentTemp;
-    doc["humidity"] = room.currentHumidity;
+    // missing values (NAN) become null: NaN is not valid JSON
+    // as double: a float like 23.4f would print as 23.39999962
+    if (isnan(room.currentTemp)) doc["temperature"] = nullptr; else doc["temperature"] = round(room.currentTemp * 10.0) / 10.0;
+    if (isnan(room.currentHumidity)) doc["humidity"] = nullptr; else doc["humidity"] = round((double)room.currentHumidity);
+    if (isnan(room.targetTemp)) doc["roomTarget"] = nullptr; else doc["roomTarget"] = round(room.targetTemp * 10.0) / 10.0;
+    doc["roomMode"] = room.mode == 1 ? "heating" : room.mode == 2 ? "cooling" : "off";
   } else {
+    doc["roomTarget"] = nullptr;
+    doc["roomMode"] = nullptr;
     doc["temperature"] = nullptr;
     doc["humidity"] = nullptr;
   }
@@ -257,7 +269,7 @@ void handleStatusGet() {
   BoilerState b = getBoilerState();
   JsonObject boiler = doc.createNestedObject("boiler");
   auto setF = [](JsonObject o, const char* k, float v) {
-    if (isnan(v)) o[k] = nullptr; else o[k] = roundf(v * 10.0f) / 10.0f;
+    if (isnan(v)) o[k] = nullptr; else o[k] = round(v * 10.0) / 10.0;
   };
   boiler["otOnline"] = b.otOnline;
   boiler["chRequested"] = b.chRequested;

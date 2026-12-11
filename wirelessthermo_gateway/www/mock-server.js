@@ -22,7 +22,9 @@ const mockData = {
     "failsafeSetpoint": 40,
     "bleEnabled": false,
     "controlSource": "ha",
-    "bleFlowSetpoint": 55,
+    "bleFlowMin": 35,
+    "bleFlowMax": 60,
+    "bleFlowGain": 10,
     "updatePasswordSet": false
 };
 
@@ -43,7 +45,7 @@ const mockStatus = {
     "batteryLevel": 87,
     "lastReading": "2025-04-02T10:23:45Z",
     "wifiStrength": "Good",
-    "firmwareVersion": "1.4.0",
+    "firmwareVersion": "1.5.0",
     "wifiConnected": true,
     "apModeEnabled": false,
     "mqttConnected": true,
@@ -91,9 +93,13 @@ app.get('/api/status', (req, res) => {
   statusData.uptimeSeconds = Math.round((Date.now() - bootTime) / 1000);
   statusData.ota = { ...mockOta, updatePasswordSet: mockData.updatePasswordSet };
   statusData.controlSource = mockData.controlSource;
+  statusData.roomTarget = 22;
+  statusData.roomMode = 'heating';
   statusData.bleEnabled = mockData.bleEnabled;
   statusData.boiler = { ...mockStatus.boiler, controlSource: mockData.controlSource,
-    setpointRequested: mockData.controlSource === 'ble' ? mockData.bleFlowSetpoint : mockStatus.boiler.setpointRequested,
+    setpointRequested: mockData.controlSource === 'ble'
+      ? Math.min(mockData.bleFlowMax, mockData.bleFlowMin + mockData.bleFlowGain * Math.max(0, 22 - statusData.temperature))
+      : mockStatus.boiler.setpointRequested,
     secondsSinceCommand: mockData.controlSource === 'ble' ? 2 : mockStatus.boiler.secondsSinceCommand };
   
   // Update with some random variations

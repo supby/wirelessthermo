@@ -226,7 +226,7 @@ static void setFloat(JsonDocument& doc, const char* key, float v) {
     if (isnan(v)) {
         doc[key] = nullptr;
     } else {
-        doc[key] = roundf(v * 10.0f) / 10.0f;
+        doc[key] = round(v * 10.0) / 10.0;  // as double: 23.4f would print as 23.39999962
     }
 }
 
@@ -256,8 +256,8 @@ void publishBoilerState() {
     doc["control_source"] = s.controllerControl ? "controller" : "home_assistant";
     ThermostatData room = getBLEData();
     if (getCurrentConfig().bleEnabled && room.valid) {
-        doc["room_temp"] = room.currentTemp;
-        doc["room_target"] = room.targetTemp;
+        setFloat(doc, "room_temp", room.currentTemp);
+        setFloat(doc, "room_target", room.targetTemp);
     } else {
         doc["room_temp"] = nullptr;
         doc["room_target"] = nullptr;

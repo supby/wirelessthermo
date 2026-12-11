@@ -36,10 +36,14 @@ struct Config {
     bool bleEnabled = false;
 
     // Who controls central heating: "ha" (Home Assistant over MQTT) or
-    // "ble" (the wireless thermostat controller: heat when its relay is on).
+    // "ble" (the gateway heats from the wireless thermostat's room temperature).
     // "ble" needs bleEnabled.
     String controlSource = "ha";
-    float bleFlowSetpoint = 55.0;  // flow setpoint while the controller calls for heat, °C
+    // Controller mode: flow = bleFlowMin + bleFlowGain x (target - room),
+    // at most bleFlowMax (°C)
+    float bleFlowMin = 35.0;
+    float bleFlowMax = 60.0;
+    float bleFlowGain = 10.0;
 
     // SHA-256 (hex) of the firmware-update password; empty = not set yet.
     // Never sent to the web UI.
