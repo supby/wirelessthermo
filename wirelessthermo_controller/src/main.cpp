@@ -124,6 +124,11 @@ void setup()
 static unsigned long lastBLEUpdate = 0;
 const unsigned long BLE_UPDATE_INTERVAL = 2000;  // Send BLE data every 2 seconds
 
+// Thermostat demand with hysteresis, in tenths of °C (2 = 0.2 °C)
+const int ROOM_HYSTERESIS_TENTHS = 2;
+static bool demandActive = false;
+static int lastThermostatMode = -1;
+
 // Track BLE connection state for UI updates
 static bool lastBLEConnected = false;
 
@@ -159,34 +164,40 @@ void loop()
   // Thermostat control logic
   int target_temperature = ui_adapter_get_target_temp();
   int thermostat_mode = ui_adapter_get_mode();
-  bool relayActive = false;
+  // Same margin as the gateway (ROOM_HYSTERESIS in wirelessthermo_gateway/
+  // src/boiler.cpp): heat from target-0.2 °C until target+0.2 °C, keep the
+  // previous state in between. Keeps the screen in step with the boiler and
+  // stops the relay flipping on every reading around the target.
+  if (!sensorValid || thermostat_mode != lastThermostatMode) {
+    demandActive = false;  // no reading, or mode changed: start from off
+  }
+  lastThermostatMode = thermostat_mode;
 
-  if(!sensorValid) { // No reading: never drive the relay blind
-    digitalWrite(11, LOW);
-    ui_adapter_set_status(thermostat_mode == 0 ? UI_STATUS_OFF : UI_STATUS_IDLE);
-  } else if(thermostat_mode == 1) { // Heating mode
-    if(current_temp_tenths < target_temperature * 10) {
-      digitalWrite(11, HIGH);
-      led = 1;
-      relayActive = true;
-      ui_adapter_set_status(UI_STATUS_HEATING);
-    } else {
-      digitalWrite(11, LOW);
-      ui_adapter_set_status(UI_STATUS_IDLE);
+  if (sensorValid) {
+    int target_tenths = target_temperature * 10;
+    if (thermostat_mode == 1) {         // Heating
+      if (current_temp_tenths <= target_tenths - ROOM_HYSTERESIS_TENTHS) demandActive = true;
+      else if (current_temp_tenths >= target_tenths + ROOM_HYSTERESIS_TENTHS) demandActive = false;
+    } else if (thermostat_mode == 2) {  // Cooling (mirror image)
+      if (current_temp_tenths >= target_tenths + ROOM_HYSTERESIS_TENTHS) demandActive = true;
+      else if (current_temp_tenths <= target_tenths - ROOM_HYSTERESIS_TENTHS) demandActive = false;
+    } else {                            // Off
+      demandActive = false;
     }
-  } else if(thermostat_mode == 2) { // Cooling mode
-    if(current_temp_tenths > target_temperature * 10) {
-      digitalWrite(11, HIGH);
-      led = 1;
-      relayActive = true;
-      ui_adapter_set_status(UI_STATUS_COOLING);
-    } else {
-      digitalWrite(11, LOW);
-      ui_adapter_set_status(UI_STATUS_IDLE);
-    }
-  } else { // Off mode
-    digitalWrite(11, LOW);
+  }
+
+  bool relayActive = demandActive;
+  digitalWrite(11, relayActive ? HIGH : LOW);
+  if (relayActive) {
+    led = 1;
+  }
+
+  if (thermostat_mode == 0) {
     ui_adapter_set_status(UI_STATUS_OFF);
+  } else if (!relayActive) {
+    ui_adapter_set_status(UI_STATUS_IDLE);
+  } else {
+    ui_adapter_set_status(thermostat_mode == 1 ? UI_STATUS_HEATING : UI_STATUS_COOLING);
   }
 
   // Send data over BLE at regular intervals

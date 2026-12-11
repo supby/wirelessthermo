@@ -92,7 +92,7 @@ The setting **Heating control** (`controlSource`) chooses who decides **whether*
 
 - **Home Assistant** (`ha`, default): HA decides whether to heat and **what flow-water setpoint** to use (e.g. from the radiator valves' `pi_heating_demand`) and sends it over MQTT.
 - **Bluetooth controller** (`ble`): the gateway heats from the wireless thermostat's room temperature and target (sent over BLE, whole degrees or tenths). HA's *Central heating* switch and *Flow setpoint* commands are ignored (and logged). *Hot water* stays under HA control. Choosing this turns BLE on.
-  - **When:** while the controller is in heating mode, heating starts at 0.2 °C below the target and stops at 0.2 °C above it. In between, the last decision holds. The controller's own relay is not used: it has no margin, which would make the boiler short-cycle.
+  - **When:** while the controller is in heating mode, heating starts at 0.2 °C below the target and stops at 0.2 °C above it. In between, the last decision holds. The gateway makes this decision itself and doesn't use the controller's `relay` flag. The controller uses the same 0.2 °C margin, so its screen shows HEATING or IDLE in step with the boiler.
   - **Flow temperature:** `bleFlowMin + bleFlowGain × (target − room)`, at most `bleFlowMax`, rounded to 0.5 °C. With the defaults (35 °C, 10 °C per °C, 60 °C): 35 °C at the target, 45 °C at 1 °C below, 55 °C at 2 °C below, 60 °C from 2.5 °C below. Near the target the boiler runs cool and at low power instead of switching on and off.
   - Controller off or in cooling mode: no heating. A reading without temperature or target counts as no data (fail-safe).
 

@@ -8,7 +8,10 @@ extern "C" {
 #endif
 
 extern void action_target_temperature_changed(lv_event_t * e);
-extern void action_mode_button_clicked(lv_event_t * e);
+extern void action_mode_off_clicked(lv_event_t * e);
+extern void action_mode_heat_clicked(lv_event_t * e);
+extern void action_target_down_clicked(lv_event_t * e);
+extern void action_target_up_clicked(lv_event_t * e);
 
 #ifdef __cplusplus
 }

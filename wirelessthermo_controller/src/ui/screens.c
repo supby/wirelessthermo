@@ -31,40 +31,10 @@ void create_screen_main() {
     {
         lv_obj_t *parent_obj = obj;
         {
-            // targetTemperatureSetter
-            lv_obj_t *obj = lv_arc_create(parent_obj);
-            objects.target_temperature_setter = obj;
-            lv_obj_set_pos(obj, 118, 37);
-            lv_obj_set_size(obj, 238, 261);
-            lv_arc_set_range(obj, 0, 35);
-            lv_arc_set_value(obj, 25);
-            lv_obj_add_event_cb(obj, action_target_temperature_changed, LV_EVENT_VALUE_CHANGED, (void *)0);
-        }
-        {
-            // targetTemperatureView
-            lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.target_temperature_view = obj;
-            lv_obj_set_pos(obj, 207, 160);
-            lv_obj_set_size(obj, LV_SIZE_CONTENT, 41);
-            lv_obj_set_style_text_color(obj, lv_color_hex(0x51b3e9), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_26, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text_static(obj, "26°C");
-        }
-        {
-            // currentTemperatureView
-            lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.current_temperature_view = obj;
-            lv_obj_set_pos(obj, 180, 97);
-            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_38, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text_static(obj, "26.5°C");
-        }
-        {
             // bluetoothStatusView
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.bluetooth_status_view = obj;
-            lv_obj_set_pos(obj, 12, 10);
+            lv_obj_set_pos(obj, 14, 10);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0x5a5a5a), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_font(obj, &lv_font_montserrat_24, LV_PART_MAIN | LV_STATE_DEFAULT);
@@ -74,43 +44,188 @@ void create_screen_main() {
             // humidityView
             lv_obj_t *obj = lv_label_create(parent_obj);
             objects.humidity_view = obj;
-            lv_obj_set_pos(obj, -3, 58);
+            lv_obj_set_pos(obj, -14, 14);
             lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
             lv_obj_set_style_text_color(obj, lv_color_hex(0xa0a0a0), LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_obj_set_style_text_font(obj, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_align(obj, LV_ALIGN_TOP_RIGHT, LV_PART_MAIN | LV_STATE_DEFAULT);
             lv_label_set_text(obj, "--% RH");
         }
         {
-            // statusView
-            lv_obj_t *obj = lv_label_create(parent_obj);
-            objects.status_view = obj;
-            lv_obj_set_pos(obj, -3, 112);
-            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
-            lv_obj_set_style_text_color(obj, lv_color_hex(0x888888), LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_text_font(obj, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
-            lv_label_set_text(obj, "OFF");
-        }
-        {
-            // modeButton
-            lv_obj_t *obj = lv_btn_create(parent_obj);
-            objects.mode_button = obj;
-            lv_obj_set_pos(obj, 384, 135);
-            lv_obj_set_size(obj, 84, 50);
-            lv_obj_add_event_cb(obj, action_mode_button_clicked, LV_EVENT_CLICKED, (void *)0);
+            // targetTemperatureSetter
+            lv_obj_t *obj = lv_arc_create(parent_obj);
+            objects.target_temperature_setter = obj;
+            lv_obj_set_pos(obj, 24, 48);
+            lv_obj_set_size(obj, 252, 252);
+            lv_arc_set_range(obj, 10, 30);
+            lv_arc_set_value(obj, 22);
+            lv_obj_add_event_cb(obj, action_target_temperature_changed, LV_EVENT_VALUE_CHANGED, (void *)0);
+            lv_obj_set_style_arc_color(obj, lv_color_hex(0x454040), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_arc_color(obj, lv_color_hex(0x51b3e9), LV_PART_INDICATOR | LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_color(obj, lv_color_hex(0xffffff), LV_PART_KNOB | LV_STATE_DEFAULT);
             {
                 lv_obj_t *parent_obj = obj;
                 {
-                    // modeButtonLabel
+                    // roomCaptionView
                     lv_obj_t *obj = lv_label_create(parent_obj);
-                    objects.mode_button_label = obj;
+                    objects.room_caption_view = obj;
+                    lv_obj_set_pos(obj, 0, -58);
+                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                    lv_obj_set_style_text_color(obj, lv_color_hex(0x8a8a8a), LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_text_font(obj, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_label_set_text(obj, "ROOM");
+                }
+                {
+                    // currentTemperatureView
+                    lv_obj_t *obj = lv_label_create(parent_obj);
+                    objects.current_temperature_view = obj;
+                    lv_obj_set_pos(obj, 0, -22);
+                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                    lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_text_font(obj, &lv_font_montserrat_38, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_label_set_text(obj, "--°C");
+                }
+                {
+                    // targetTemperatureView
+                    lv_obj_t *obj = lv_label_create(parent_obj);
+                    objects.target_temperature_view = obj;
+                    lv_obj_set_pos(obj, 0, 28);
+                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                    lv_obj_set_style_text_color(obj, lv_color_hex(0x51b3e9), LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_text_font(obj, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_label_set_text(obj, "Target 22°C");
+                }
+                {
+                    // statusView
+                    lv_obj_t *obj = lv_label_create(parent_obj);
+                    objects.status_view = obj;
+                    lv_obj_set_pos(obj, 0, -14);
+                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                    lv_obj_set_style_text_color(obj, lv_color_hex(0x888888), LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_text_font(obj, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_align(obj, LV_ALIGN_BOTTOM_MID, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_label_set_text(obj, "OFF");
+                }
+            }
+        }
+        {
+            // modeCaptionView
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.mode_caption_view = obj;
+            lv_obj_set_pos(obj, 300, 62);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0x8a8a8a), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text(obj, "MODE");
+        }
+        {
+            // modeOffButton
+            lv_obj_t *obj = lv_btn_create(parent_obj);
+            objects.mode_off_button = obj;
+            lv_obj_set_pos(obj, 300, 84);
+            lv_obj_set_size(obj, 78, 52);
+            lv_obj_add_event_cb(obj, action_mode_off_clicked, LV_EVENT_CLICKED, (void *)0);
+            lv_obj_set_style_bg_color(obj, lv_color_hex(0x3a3636), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_radius(obj, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_color(obj, lv_color_hex(0x6e6e6e), LV_PART_MAIN | LV_STATE_CHECKED);
+            {
+                lv_obj_t *parent_obj = obj;
+                {
+                    // modeOffButtonLabel
+                    lv_obj_t *obj = lv_label_create(parent_obj);
+                    objects.mode_off_button_label = obj;
                     lv_obj_set_pos(obj, 0, 0);
                     lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
                     lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_text_font(obj, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
                     lv_label_set_text(obj, "OFF");
+                }
+            }
+        }
+        {
+            // modeHeatButton
+            lv_obj_t *obj = lv_btn_create(parent_obj);
+            objects.mode_heat_button = obj;
+            lv_obj_set_pos(obj, 386, 84);
+            lv_obj_set_size(obj, 78, 52);
+            lv_obj_add_event_cb(obj, action_mode_heat_clicked, LV_EVENT_CLICKED, (void *)0);
+            lv_obj_set_style_bg_color(obj, lv_color_hex(0x3a3636), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_radius(obj, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_bg_color(obj, lv_color_hex(0xff6600), LV_PART_MAIN | LV_STATE_CHECKED);
+            {
+                lv_obj_t *parent_obj = obj;
+                {
+                    // modeHeatButtonLabel
+                    lv_obj_t *obj = lv_label_create(parent_obj);
+                    objects.mode_heat_button_label = obj;
+                    lv_obj_set_pos(obj, 0, 0);
+                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                    lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_text_font(obj, &lv_font_montserrat_18, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_label_set_text(obj, "HEAT");
+                }
+            }
+        }
+        {
+            // targetCaptionView
+            lv_obj_t *obj = lv_label_create(parent_obj);
+            objects.target_caption_view = obj;
+            lv_obj_set_pos(obj, 300, 168);
+            lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_style_text_color(obj, lv_color_hex(0x8a8a8a), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_text_font(obj, &lv_font_montserrat_14, LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_label_set_text(obj, "TARGET");
+        }
+        {
+            // targetDownButton
+            lv_obj_t *obj = lv_btn_create(parent_obj);
+            objects.target_down_button = obj;
+            lv_obj_set_pos(obj, 300, 190);
+            lv_obj_set_size(obj, 78, 62);
+            lv_obj_add_event_cb(obj, action_target_down_clicked, LV_EVENT_CLICKED, (void *)0);
+            lv_obj_set_style_bg_color(obj, lv_color_hex(0x3a3636), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_radius(obj, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+            {
+                lv_obj_t *parent_obj = obj;
+                {
+                    // targetDownButtonLabel
+                    lv_obj_t *obj = lv_label_create(parent_obj);
+                    objects.target_down_button_label = obj;
+                    lv_obj_set_pos(obj, 0, 0);
+                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                    lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_text_font(obj, &lv_font_montserrat_24, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_label_set_text(obj, "\xEF\x81\xA8");
+                }
+            }
+        }
+        {
+            // targetUpButton
+            lv_obj_t *obj = lv_btn_create(parent_obj);
+            objects.target_up_button = obj;
+            lv_obj_set_pos(obj, 386, 190);
+            lv_obj_set_size(obj, 78, 62);
+            lv_obj_add_event_cb(obj, action_target_up_clicked, LV_EVENT_CLICKED, (void *)0);
+            lv_obj_set_style_bg_color(obj, lv_color_hex(0x3a3636), LV_PART_MAIN | LV_STATE_DEFAULT);
+            lv_obj_set_style_radius(obj, 10, LV_PART_MAIN | LV_STATE_DEFAULT);
+            {
+                lv_obj_t *parent_obj = obj;
+                {
+                    // targetUpButtonLabel
+                    lv_obj_t *obj = lv_label_create(parent_obj);
+                    objects.target_up_button_label = obj;
+                    lv_obj_set_pos(obj, 0, 0);
+                    lv_obj_set_size(obj, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+                    lv_obj_set_style_text_color(obj, lv_color_hex(0xffffff), LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_text_font(obj, &lv_font_montserrat_24, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_obj_set_style_align(obj, LV_ALIGN_CENTER, LV_PART_MAIN | LV_STATE_DEFAULT);
+                    lv_label_set_text(obj, "\xEF\x81\xA7");
                 }
             }
         }

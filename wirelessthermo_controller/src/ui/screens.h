@@ -17,14 +17,23 @@ enum ScreensEnum {
 
 typedef struct _objects_t {
     lv_obj_t *main;
-    lv_obj_t *target_temperature_setter;
-    lv_obj_t *target_temperature_view;
-    lv_obj_t *current_temperature_view;
     lv_obj_t *bluetooth_status_view;
     lv_obj_t *humidity_view;
+    lv_obj_t *target_temperature_setter;
+    lv_obj_t *room_caption_view;
+    lv_obj_t *current_temperature_view;
+    lv_obj_t *target_temperature_view;
     lv_obj_t *status_view;
-    lv_obj_t *mode_button;
-    lv_obj_t *mode_button_label;
+    lv_obj_t *mode_caption_view;
+    lv_obj_t *mode_off_button;
+    lv_obj_t *mode_off_button_label;
+    lv_obj_t *mode_heat_button;
+    lv_obj_t *mode_heat_button_label;
+    lv_obj_t *target_caption_view;
+    lv_obj_t *target_down_button;
+    lv_obj_t *target_down_button_label;
+    lv_obj_t *target_up_button;
+    lv_obj_t *target_up_button_label;
 } objects_t;
 
 extern objects_t objects;
