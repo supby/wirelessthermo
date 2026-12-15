@@ -4,6 +4,8 @@
 #include "display.h"
 #include "boiler.h"
 #include <esp_wifi.h>
+#include <ESPmDNS.h>
+#include "ha.h"
 
 // Configuration constants
 const char* AP_SSID = "wirelessthermo";       // Access point name when in AP mode
@@ -117,6 +119,7 @@ void setupAccessPoint(bool keepStation) {
 
 void initWiFi() {
     WiFi.onEvent(onWiFiEvent);
+    WiFi.setHostname(GATEWAY_HOSTNAME);  // DHCP name; must be set before the interface starts
 
     Config config = getCurrentConfig();
     bool haveSsid = config.wifiSsid.length() > 0 && config.wifiSsid != "null";
@@ -184,4 +187,19 @@ void handleWiFiLoop() {
         LOG_INFO_F("Setup mode: retrying saved WiFi '%s'", config.wifiSsid.c_str());
         WiFi.begin(config.wifiSsid.c_str(), config.wifiPassword.c_str());
     }
+}
+
+void initMDNS() {
+    // The mDNS responder follows the interfaces by itself: it answers on
+    // the home network and, in setup mode, on the access point too
+    if (!MDNS.begin(GATEWAY_HOSTNAME)) {
+        LOG_ERROR("mDNS responder failed to start");
+        return;
+    }
+    MDNS.setInstanceName("WirelessThermo Gateway");
+    MDNS.addService("http", "tcp", 80);
+    MDNS.addServiceTxt("http", "tcp", "path", "/");
+    MDNS.addServiceTxt("http", "tcp", "model", GATEWAY_MODEL);
+    MDNS.addServiceTxt("http", "tcp", "version", FIRMWARE_VERSION);
+    LOG_INFO("mDNS: http://" GATEWAY_HOSTNAME ".local/");
 }

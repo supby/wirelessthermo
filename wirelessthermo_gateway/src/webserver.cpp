@@ -7,6 +7,7 @@
 #include "ble.h"
 #include "ha.h"
 #include "ota.h"
+#include "wifi.h"
 #include <WiFi.h>
 
 extern const uint8_t index_html_data[] asm("_binary_www_dist_embed_html_start");
@@ -211,6 +212,7 @@ void handleStatusGet() {
   // Device information
   doc["deviceName"] = "WirelessThermo-01"; // TODO: Make configurable
   doc["ipAddress"] = WiFi.localIP().toString();
+  doc["hostname"] = GATEWAY_HOSTNAME ".local";
   
   // Format uptime in a readable format
   HealthInfo health = getHealth();
