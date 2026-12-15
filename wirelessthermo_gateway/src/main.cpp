@@ -89,6 +89,7 @@ void setup() {
   initMQTT();
   
   setupRoutes();
+  initMDNS();
 
   initOta();
 }

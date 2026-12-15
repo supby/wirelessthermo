@@ -69,7 +69,7 @@ The OpenTherm adapter here is an Ihor Melnyk / DIYLESS master shield in D1-mini 
 
 | Module | File(s) | Role |
 |--------|---------|------|
-| WiFi | wifi.cpp/h | Connects to configured AP; falls back to its own Access Point |
+| WiFi | wifi.cpp/h | Connects to configured AP; falls back to its own Access Point; mDNS (`wirelessthermo.local`) |
 | MQTT | mqtt.cpp/h | Pub/sub client with auto-reconnect; subscribes to command topic |
 | Web Server | webserver.cpp/h | HTTP server on port 80; serves React SPA and REST API |
 | Config | config.cpp/h | Settings in NVS (WiFi creds, MQTT, OpenTherm, update password hash); one-time import of the old SPIFFS `/config.json` |
@@ -85,6 +85,15 @@ The OpenTherm adapter here is an Ihor Melnyk / DIYLESS master shield in D1-mini 
 2. SSID saved: tries to connect (10 s). On success it runs in STA mode.
 3. On failure: starts the setup access point, and keeps retrying the saved network every 60 s while no one is connected to the access point. Once the network is back (for example after the router has finished booting after a power cut), it leaves setup mode on its own.
 4. BLE (link to the controller) stays off in setup mode, because the C3 has a single radio. It starts once the gateway is on the home WiFi.
+
+### Finding the gateway: mDNS
+
+The gateway announces itself as **`wirelessthermo.local`** over mDNS, so the web UI is at **http://wirelessthermo.local/** whatever IP address DHCP gives it. It also advertises an `_http._tcp` service named "WirelessThermo Gateway" (TXT: `path=/`, `model`, `version`), so service browsers and Home Assistant's zeroconf can see it. `wirelessthermo` is also its DHCP host name, which many routers show in their client list.
+
+- Works on macOS, iOS, Windows 10+ and Linux with Avahi/systemd-resolved. Android resolves `.local` names only from Android 12 on.
+- The name is fixed at build time (`GATEWAY_HOSTNAME` in `include/wifi.h`, or `-D GATEWAY_HOSTNAME=\"name\"`). Two gateways on one network would need different names.
+- In setup mode the name works on the access point too, but http://192.168.4.1 is the reliable address there.
+- `/api/status` reports it as `hostname`, and the Status page links to it.
 
 ## Boiler control (OpenTherm)
 
@@ -359,7 +368,7 @@ wirelessthermo_gateway/
 │   ├── mqtt.cpp      # MQTT connect/publish/subscribe logic
 │   ├── ota.cpp       # /api/update, trial run, rollback
 │   ├── webserver.cpp # HTTP routes and REST API handlers
-│   └── wifi.cpp      # WiFi STA connection + AP fallback
+│   └── wifi.cpp      # WiFi STA connection + AP fallback, mDNS
 ├── www/              # React web interface
 │   ├── src/
 │   │   ├── App.jsx          # Main app with routing

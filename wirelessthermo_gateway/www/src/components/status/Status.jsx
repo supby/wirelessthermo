@@ -167,7 +167,10 @@ function Status() {
             
             <div className="status-item">
               <div className="status-label">IP Address</div>
-              <div className="status-value">{status.ipAddress}</div>
+              <div className="status-value">
+                {status.ipAddress}
+                {status.hostname && <><br /><a href={`http://${status.hostname}/`}>{status.hostname}</a></>}
+              </div>
             </div>
             
             <div className="status-item">
