@@ -42,6 +42,9 @@ void handleConfigGet() {
     doc["bleFlowMin"] = config.bleFlowMin;
     doc["bleFlowMax"] = config.bleFlowMax;
     doc["bleFlowGain"] = config.bleFlowGain;
+    doc["flowFromCurve"] = config.flowFromCurve;
+    doc["curveSlope"] = config.curveSlope;
+    doc["curveShift"] = config.curveShift;
     doc["updatePasswordSet"] = hasUpdatePassword();  // the password itself is never sent
     
     String response;
@@ -139,6 +142,14 @@ void handleConfigPost() {
       server.send(400, "application/json", "{\"status\":\"error\",\"message\":\"Flow per degree must be 0-50\"}");
       return;
     }
+    if (doc.containsKey("flowFromCurve")) config.flowFromCurve = doc["flowFromCurve"].as<bool>();
+    if (doc.containsKey("curveSlope")) config.curveSlope = doc["curveSlope"].as<float>();
+    if (doc.containsKey("curveShift")) config.curveShift = doc["curveShift"].as<float>();
+    if (isnan(config.curveSlope) || config.curveSlope < 0.1f || config.curveSlope > 5.0f ||
+        isnan(config.curveShift) || config.curveShift < -20.0f || config.curveShift > 20.0f) {
+      server.send(400, "application/json", "{\"status\":\"error\",\"message\":\"Heating curve: slope 0.1-5, shift -20 to 20 C\"}");
+      return;
+    }
     // The controller can only be in control over BLE
     if (config.controlSource == "ble") {
       config.bleEnabled = true;
@@ -207,7 +218,7 @@ void setupRoutes() {
 
 
 void handleStatusGet() {
-  StaticJsonDocument<1536> doc;
+  StaticJsonDocument<2048> doc;
   
   // Device information
   doc["deviceName"] = "WirelessThermo-01"; // TODO: Make configurable
@@ -282,6 +293,8 @@ void handleStatusGet() {
   setF(boiler, "controlSetpoint", b.controlSetpoint);
   boiler["failsafe"] = b.failsafeActive;
   boiler["controlSource"] = b.controllerControl ? "ble" : "ha";
+  setF(boiler, "outdoorTemp", b.outdoorTemp);
+  boiler["curveActive"] = b.curveActive;
   boiler["secondsSinceCommand"] = b.secondsSinceCommand;
   setF(boiler, "flowTemp", b.flowTemp);
   setF(boiler, "returnTemp", b.returnTemp);
