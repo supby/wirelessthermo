@@ -100,7 +100,7 @@ The gateway announces itself as **`wirelessthermo.local`** over mDNS, so the web
 The setting **Heating control** (`controlSource`) chooses who decides **whether** to heat:
 
 - **Home Assistant** (`ha`, default): HA decides whether to heat and **what flow-water setpoint** to use (e.g. from the radiator valves' `pi_heating_demand`) and sends it over MQTT.
-- **Bluetooth controller** (`ble`): the gateway heats from the wireless thermostat's room temperature and target (sent over BLE, whole degrees or tenths). HA's *Central heating* switch and *Flow setpoint* commands are ignored (and logged). *Hot water* stays under HA control. Choosing this turns BLE on.
+- **Bluetooth controller** (`ble`): the gateway heats from the wireless thermostat's room temperature and target (sent over BLE, whole degrees or tenths). **Hot water is always on.** HA's *Central heating*, *Hot water* and *Flow setpoint* commands are ignored (and logged). Choosing this turns BLE on.
   - **When:** while the controller is in heating mode, heating starts at 0.2 °C below the target and stops at 0.2 °C above it. In between, the last decision holds. The gateway makes this decision itself and doesn't use the controller's `relay` flag. The controller uses the same 0.2 °C margin, so its screen shows HEATING or IDLE in step with the boiler.
   - **Flow temperature:** `bleFlowMin + bleFlowGain × (target − room)`, at most `bleFlowMax`, rounded to 0.5 °C. With the defaults (35 °C, 10 °C per °C, 60 °C): 35 °C at the target, 45 °C at 1 °C below, 55 °C at 2 °C below, 60 °C from 2.5 °C below. Near the target the boiler runs cool and at low power instead of switching on and off.
   - Controller off or in cooling mode: no heating. A reading without temperature or target counts as no data (fail-safe).
@@ -128,7 +128,7 @@ In Home Assistant mode, HA still decides **when** to heat, but the gateway can s
 
 ### Fail-safe
 
-If nothing arrives from the control source for `failsafeTimeoutMin` minutes (from Home Assistant: a command or heartbeat; from the controller: a BLE notification, normally every 2 s) (default **15**), the gateway ignores the last HA values and runs on **`failsafeSetpoint`** (default **40 °C**, CH on). Set `failsafeSetpoint` to `0` to turn CH off instead. DHW keeps its last setting. The same fail-safe is active right after boot until the first command arrives (normally within seconds, because the HA command topics are retained; with the controller, once BLE has connected).
+If nothing arrives from the control source for `failsafeTimeoutMin` minutes (from Home Assistant: a command or heartbeat; from the controller: a BLE notification, normally every 2 s) (default **15**), the gateway ignores the last HA values and runs on **`failsafeSetpoint`** (default **40 °C**, CH on). Set `failsafeSetpoint` to `0` to turn CH off instead. DHW keeps its last setting (always on in controller mode). The same fail-safe is active right after boot until the first command arrives (normally within seconds, because the HA command topics are retained; with the controller, once BLE has connected).
 
 Any message on a command topic counts as a heartbeat. **The HA automation must re-send its setpoint (or publish to `<prefix>/boiler/heartbeat`) at least every few minutes**, e.g. on a 1-minute time pattern. If the HA side stops, the boiler falls back to the low fixed setpoint and never stays at a high one.
 

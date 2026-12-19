@@ -269,8 +269,8 @@ function Settings() {
                     const f = (d) => Math.min(max, min + gain * d);
                     return ` (now: ${f(0)} °C at the target, ${f(1)} °C at 1 °C below, ${f(2)} °C at 2 °C below)`;
                   })()}.
-                  Home Assistant's heating switch and setpoint are ignored; hot water stays under Home Assistant
-                  control. Bluetooth is turned on.
+                  Hot water is always on. Home Assistant's heating, hot water and setpoint controls are ignored.
+                  Bluetooth is turned on.
                 </p>
               </>
             ) : (

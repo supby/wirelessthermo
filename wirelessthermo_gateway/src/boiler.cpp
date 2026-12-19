@@ -170,7 +170,8 @@ static void updateEffective() {
     }
 
     st.chEnabled = ch;
-    st.dhwEnabled = st.dhwRequested;
+    // Controller mode: hot water is always allowed (nothing there to turn it off)
+    st.dhwEnabled = controllerMode ? true : st.dhwRequested;
     st.controlSetpoint = ch ? clampSetpoint(sp) : CH_OFF_SETPOINT;
 
     if (st.failsafeActive != lastFailsafe) {
@@ -282,7 +283,7 @@ void initBoiler() {
     st.curveActive = false;
     st.otOnline = false;
     st.chRequested = false;
-    st.dhwRequested = true;   // DHW stays available unless HA turns it off
+    st.dhwRequested = true;   // DHW stays available unless HA turns it off (always on in controller mode)
     st.setpointRequested = DEFAULT_SETPOINT;
     st.flowTemp = st.returnTemp = st.dhwTemp = st.modulation = st.maxChSetpoint = NAN;
     st.faultFlags = st.oemFaultCode = st.oemDiagnosticCode = -1;
@@ -384,6 +385,10 @@ void boilerSetCH(bool enable) {
 }
 
 void boilerSetDHW(bool enable) {
+    if (controllerMode) {
+        LOG_INFO_F("Boiler DHW %s from HA ignored: hot water is always on in controller mode", enable ? "ON" : "OFF");
+        return;
+    }
     st.dhwRequested = enable;
     LOG_INFO_F("Boiler DHW %s requested", enable ? "ON" : "OFF");
     boilerHeartbeat();
