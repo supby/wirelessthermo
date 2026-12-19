@@ -114,6 +114,18 @@ The setting **Heating control** (`controlSource`) chooses who decides **whether*
 - The flow setpoint is clamped to 20 °C … `chMaxSetpoint` (default 75 °C). If the boiler reports a lower max CH setpoint, that one is used.
 - "OpenTherm connected" means a valid frame within the last 10 s.
 
+### Heating curve (Home Assistant mode)
+
+In Home Assistant mode, HA still decides **when** to heat, but the gateway can set the **flow temperature** from the outdoor temperature (weather compensation) instead of HA's *Flow setpoint*. Turn on **Set the flow temperature from the outdoor temperature** under Settings → Heating control.
+
+- **Formula:** `flow = 20 + curveShift + curveSlope × (20 − outdoor)`, in 0.5 °C steps, between 20 °C and `chMaxSetpoint`. With slope 1.0 and shift 0: 30 °C at +10 °C outside, 40 °C at 0 °C, 50 °C at −10 °C.
+  - **Slope:** the main setting. Underfloor heating typically needs 0.3–0.5, radiators 1.0–1.5. If rooms get too cold when it's cold outside, raise the slope.
+  - **Shift:** moves the whole curve up or down. Raise it if rooms are slightly cold at all outdoor temperatures.
+- **Outdoor temperature:** comes only from Home Assistant: the *Outdoor temperature* number entity on the Boiler device (MQTT `<prefix>/outdoor/set`). An HA automation copies the outside sensor to it, on every change and every 10 minutes.
+- **Fallback:** a value older than 1 hour is not used. The gateway then uses HA's flow setpoint again until a new value arrives.
+- **Controller mode** ignores the outdoor temperature completely: it uses only the controller's room temperature (see above).
+- `binary_sensor.boiler_heating_curve` shows whether the flow currently comes from the curve. `sensor.boiler_control_setpoint` shows the result.
+
 ### Fail-safe
 
 If nothing arrives from the control source for `failsafeTimeoutMin` minutes (from Home Assistant: a command or heartbeat; from the controller: a BLE notification, normally every 2 s) (default **15**), the gateway ignores the last HA values and runs on **`failsafeSetpoint`** (default **40 °C**, CH on). Set `failsafeSetpoint` to `0` to turn CH off instead. DHW keeps its last setting. The same fail-safe is active right after boot until the first command arrives (normally within seconds, because the HA command topics are retained; with the controller, once BLE has connected).
@@ -142,6 +154,7 @@ Default topic prefix: `wirelessthermo`
 | `<prefix>/boiler/dhw/set` | in | `ON` / `OFF` |
 | `<prefix>/boiler/setpoint/set` | in | flow setpoint in °C, e.g. `52.5` |
 | `<prefix>/boiler/heartbeat` | in | anything: keeps the fail-safe away |
+| `<prefix>/outdoor/set` | in | outdoor temperature in °C, e.g. `6.6`, for the heating curve (not a heartbeat) |
 | `<prefix>/command` | in | JSON, any subset of `{"ch":true,"dhw":true,"setpoint":52.5,"heartbeat":1}` |
 | `homeassistant/status` | in | HA birth message: `online` re-publishes discovery |
 | `<prefix>/temperature`, `humidity`, `target`, `mode`, `relay` | out | controller data over BLE, every 5 s (unchanged) |
@@ -154,7 +167,7 @@ Default topic prefix: `wirelessthermo`
  "seconds_since_command":34,"flow_temp":48.2,"return_temp":39.5,"dhw_temp":51.0,
  "modulation":37.0,"max_ch_setpoint":80.0,"ch_active":true,"dhw_active":false,
  "flame":true,"fault":false,"fault_flags":0,"oem_fault_code":0,"oem_diagnostic_code":null,
- "control_source":"home_assistant","room_temp":21,"room_target":22}
+ "control_source":"home_assistant","outdoor_temp":6.6,"curve_active":true,"room_temp":21,"room_target":22}
 ```
 
 `*_requested` is what the control source asked for (HA, or the gateway's own decision and flow temperature from the controller's readings). `room_temp` / `room_target` are the controller's readings over BLE (`null` without BLE data); `seconds_since_command` counts from the last HA command, or the last controller update in controller mode. `ch_enabled` / `control_setpoint` is what is actually sent to the boiler, after the fail-safe and clamping. Unknown values are `null`.
@@ -179,6 +192,8 @@ Discovery configs are retained under `homeassistant/<component>/wt_<mac>/<key>/c
 | `binary_sensor.boiler_fault` | Fault | OT, device class problem |
 | `binary_sensor.boiler_failsafe` | Fail-safe active | problem: the control source has gone silent |
 | `sensor.boiler_control_source` | Control source | `home_assistant` or `controller` |
+| `number.boiler_outdoor_temperature` | Outdoor temperature | set by an HA automation from the outside sensor; unknown when none in the last hour |
+| `binary_sensor.boiler_heating_curve` | Flow from heating curve | diagnostic: on while the flow comes from the curve |
 | `sensor.boiler_room_temperature` | Room temperature (controller) | °C over BLE, unknown without BLE data |
 | `sensor.boiler_room_target` | Room target (controller) | °C over BLE |
 | `binary_sensor.boiler_opentherm` | OpenTherm connected | diagnostic |
@@ -228,6 +243,9 @@ Names below are the JSON fields of `/api/config`; the NVS keys are shortened to 
 | `controlSource` | `ha` | Who controls central heating: `ha` (Home Assistant) or `ble` (Bluetooth controller; forces `bleEnabled`) |
 | `bleFlowMin` | `35` | Controller mode: flow temperature at the target, °C (20–90) |
 | `bleFlowGain` | `10` | Controller mode: °C of flow per °C the room is below target (0–50) |
+| `flowFromCurve` | `false` | HA mode: flow temperature from the outdoor temperature (heating curve) instead of HA's setpoint |
+| `curveSlope` | `1.0` | Heating curve slope, °C of flow per °C colder outside (0.1–5) |
+| `curveShift` | `0` | Heating curve parallel shift, °C (−20–20) |
 | `bleFlowMax` | `60` | Controller mode: highest flow temperature, °C (≥ `bleFlowMin`, ≤ 90; `chMaxSetpoint` still applies) |
 | `failsafeSetpoint` | `40` | Fail-safe flow setpoint, °C; `0` = CH off |
 | `bleEnabled` | `false` | BLE link to the wireless thermostat. When off, Bluetooth is never started and its memory is released (free heap ~191 kB; with BLE on ~130 kB). BLE uses the NimBLE stack: the Arduino core's Bluedroid library it replaced leaked ~4 kB/h while scanning |

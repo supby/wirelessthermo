@@ -45,6 +45,14 @@ struct Config {
     float bleFlowMax = 60.0;
     float bleFlowGain = 10.0;
 
+    // Home Assistant mode only: set the flow temperature from the outdoor
+    // temperature (sent by HA to <prefix>/outdoor/set) instead of HA's flow
+    // setpoint. flow = 20 + curveShift + curveSlope x (20 - outdoor).
+    // Without a recent outdoor temperature, HA's flow setpoint is used.
+    bool flowFromCurve = false;
+    float curveSlope = 1.0;
+    float curveShift = 0.0;
+
     // SHA-256 (hex) of the firmware-update password; empty = not set yet.
     // Never sent to the web UI.
     String updatePasswordHash = "";

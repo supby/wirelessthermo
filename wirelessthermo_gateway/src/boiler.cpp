@@ -31,7 +31,21 @@ static bool controllerMode = false;      // controlSource == "ble"
 static float flowMin = 35.0f;            // controller mode: flow at the target
 static float flowMax = 60.0f;            //   ... upper limit
 static float flowGain = 10.0f;           //   ... °C of flow per °C the room is below target
-static const float ROOM_HYSTERESIS = 0.2f;  // heat from target-0.2 °C until target+0.2 °C
+static const float ROOM_HYSTERESIS = 0.2f;
+
+// HA mode heating curve
+static bool useCurve = false;
+static float curveSlope = 1.0f;
+static float curveShift = 0.0f;
+static float outdoorTemp = NAN;
+static unsigned long outdoorMs = 0;      // millis() of the last outdoor temperature, 0 = never
+static const unsigned long OUTDOOR_MAX_AGE_MS = 60UL * 60UL * 1000UL;  // older than 1 h: not used
+static bool lastCurveActive = false;
+
+static float curveFlow(float outdoor) {
+    float sp = 20.0f + curveShift + curveSlope * (20.0f - outdoor);
+    return roundf(sp * 2.0f) / 2.0f;  // 0.5 °C steps
+}  // heat from target-0.2 °C until target+0.2 °C
 
 // Controller mode: flow setpoint from how far the room is below its target,
 // rounded to 0.5 °C so sensor noise doesn't move it on every reading
@@ -132,6 +146,19 @@ static void updateEffective() {
         st.failsafeActive = !haveCommand || (now - lastCommandMs) > timeoutMs;
     }
 
+    // Heating curve: HA mode only, and only with a recent outdoor temperature
+    bool outdoorFresh = outdoorMs != 0 && (now - outdoorMs) <= OUTDOOR_MAX_AGE_MS;
+    st.outdoorTemp = outdoorFresh ? outdoorTemp : NAN;
+    st.curveActive = !controllerMode && useCurve && outdoorFresh;
+    if (st.curveActive != lastCurveActive) {
+        lastCurveActive = st.curveActive;
+        if (st.curveActive) {
+            LOG_INFO_F("Flow from the heating curve: outdoor %.1f C -> %.1f C", outdoorTemp, curveFlow(outdoorTemp));
+        } else if (useCurve && !controllerMode) {
+            LOG_WARNING("No outdoor temperature in the last hour: using HA's flow setpoint");
+        }
+    }
+
     bool ch;
     float sp;
     if (st.failsafeActive) {
@@ -139,7 +166,7 @@ static void updateEffective() {
         sp = failsafeSetpoint;
     } else {
         ch = st.chRequested;
-        sp = st.setpointRequested;
+        sp = st.curveActive ? curveFlow(st.outdoorTemp) : st.setpointRequested;
     }
 
     st.chEnabled = ch;
@@ -242,12 +269,17 @@ void initBoiler() {
     flowMin = constrain(cfg.bleFlowMin, MIN_SETPOINT, 90.0f);
     flowMax = constrain(cfg.bleFlowMax, flowMin, 90.0f);
     flowGain = constrain(cfg.bleFlowGain, 0.0f, 50.0f);
+    useCurve = cfg.flowFromCurve;
+    curveSlope = constrain(cfg.curveSlope, 0.1f, 5.0f);
+    curveShift = constrain(cfg.curveShift, -20.0f, 20.0f);
     if (controllerMode && !cfg.bleEnabled) {
         LOG_ERROR("Control source is the BLE controller but BLE is disabled: staying in fail-safe");
     }
 
     st = BoilerState{};
     st.controllerControl = controllerMode;
+    st.outdoorTemp = NAN;
+    st.curveActive = false;
     st.otOnline = false;
     st.chRequested = false;
     st.dhwRequested = true;   // DHW stays available unless HA turns it off
@@ -326,6 +358,18 @@ void handleBoilerLoop() {
 void boilerHeartbeat() {
     haveCommand = true;
     lastCommandMs = millis();
+    updateEffective();
+}
+
+void boilerSetOutdoorTemp(float celsius) {
+    if (isnan(celsius) || celsius < -60.0f || celsius > 60.0f) {
+        LOG_WARNING_F("Outdoor temperature %.1f C ignored (out of range)", celsius);
+        return;
+    }
+    outdoorTemp = celsius;
+    outdoorMs = millis();
+    if (outdoorMs == 0) outdoorMs = 1;  // 0 means "never"
+    LOG_DEBUG_F("Outdoor temperature %.1f C", celsius);
     updateEffective();
 }
 

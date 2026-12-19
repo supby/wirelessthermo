@@ -29,6 +29,9 @@ static void logConfig() {
                config.updatePasswordHash.isEmpty() ? "not set" : "set");
     LOG_INFO_F("controlSource: %s (controller mode flow %.1f-%.1f C, %.1f C per C)", config.controlSource.c_str(),
                config.bleFlowMin, config.bleFlowMax, config.bleFlowGain);
+    LOG_INFO_F("HA mode flow: %s (slope %.2f, shift %.1f C)",
+               config.flowFromCurve ? "heating curve from outdoor temperature" : "HA setpoint",
+               config.curveSlope, config.curveShift);
 }
 
 // NVS keys are limited to 15 characters
@@ -60,6 +63,9 @@ static bool loadFromNVS() {
     config.bleFlowMin = prefs.getFloat("bleFlowMin", d.bleFlowMin);
     config.bleFlowMax = prefs.getFloat("bleFlowMax", d.bleFlowMax);
     config.bleFlowGain = prefs.getFloat("bleFlowGain", d.bleFlowGain);
+    config.flowFromCurve = prefs.getBool("flowCurve", d.flowFromCurve);
+    config.curveSlope = prefs.getFloat("curveSlope", d.curveSlope);
+    config.curveShift = prefs.getFloat("curveShift", d.curveShift);
     config.updatePasswordHash = prefs.getString("updPassHash", d.updatePasswordHash);
     prefs.end();
     return true;
@@ -91,6 +97,9 @@ bool saveConfiguration(const Config &c) {
     ok &= prefs.putFloat("bleFlowMin", c.bleFlowMin) > 0;
     ok &= prefs.putFloat("bleFlowMax", c.bleFlowMax) > 0;
     ok &= prefs.putFloat("bleFlowGain", c.bleFlowGain) > 0;
+    ok &= prefs.putBool("flowCurve", c.flowFromCurve) > 0;
+    ok &= prefs.putFloat("curveSlope", c.curveSlope) > 0;
+    ok &= prefs.putFloat("curveShift", c.curveShift) > 0;
     prefs.putString("updPassHash", c.updatePasswordHash);
     ok &= prefs.putUChar("schema", SCHEMA_VERSION) > 0;
     prefs.end();

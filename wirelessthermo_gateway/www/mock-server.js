@@ -25,6 +25,9 @@ const mockData = {
     "bleFlowMin": 35,
     "bleFlowMax": 60,
     "bleFlowGain": 10,
+    "flowFromCurve": false,
+    "curveSlope": 1,
+    "curveShift": 0,
     "updatePasswordSet": false
 };
 
@@ -46,7 +49,7 @@ const mockStatus = {
     "batteryLevel": 87,
     "lastReading": "2025-04-02T10:23:45Z",
     "wifiStrength": "Good",
-    "firmwareVersion": "1.6.0",
+    "firmwareVersion": "1.7.0",
     "wifiConnected": true,
     "apModeEnabled": false,
     "mqttConnected": true,
@@ -124,6 +127,12 @@ app.get('/api/status', (req, res) => {
   
   // Adjust boiler temperatures
   statusData.boiler = {...statusData.boiler};
+  const curve = mockData.controlSource !== 'ble' && mockData.flowFromCurve;
+  statusData.boiler.outdoorTemp = 6.6;
+  statusData.boiler.curveActive = curve;
+  if (curve) {
+    statusData.boiler.controlSetpoint = Math.round((20 + mockData.curveShift + mockData.curveSlope * (20 - 6.6)) * 2) / 2;
+  }
   statusData.boiler.flowTemp = +(Math.random() * 6 + 45).toFixed(1);
   statusData.boiler.returnTemp = +(statusData.boiler.flowTemp - 8).toFixed(1);
   statusData.boiler.modulation = Math.floor(Math.random() * 60);

@@ -30,6 +30,11 @@ struct BoilerState {
     unsigned long frames;   // successful frames since boot
     unsigned long errors;   // timed-out / invalid frames since boot
 
+    // HA mode heating curve: outdoor temperature from HA (NAN if none in the
+    // last hour) and whether the flow comes from the curve right now
+    float outdoorTemp;
+    bool curveActive;
+
     // Who is in control: false = Home Assistant, true = BLE controller
     bool controllerControl;
 
@@ -70,6 +75,10 @@ void boilerSetCH(bool enable);
 void boilerSetDHW(bool enable);
 void boilerSetSetpoint(float celsius);
 void boilerHeartbeat();
+
+// Outdoor temperature from Home Assistant (not a heartbeat). Used for the
+// heating curve in HA mode only; controller mode ignores it.
+void boilerSetOutdoorTemp(float celsius);
 
 BoilerState getBoilerState();
 
