@@ -13,8 +13,8 @@
 //    room temperature and target (controller in heating mode): CH on at
 //    0.2 °C below the target, off at 0.2 °C above. The flow setpoint is
 //    bleFlowMin + bleFlowGain x (target - room), at most bleFlowMax.
-//    HA's CH and setpoint commands are ignored; hot water stays under HA
-//    control.
+//    Hot water is always on. HA's CH, hot water and setpoint commands are
+//    ignored.
 // Either way the gateway keeps the OpenTherm bus busy (a status frame
 // every second).
 //
