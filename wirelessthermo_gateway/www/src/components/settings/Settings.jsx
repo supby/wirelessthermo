@@ -274,45 +274,9 @@ function Settings() {
                 </p>
               </>
             ) : (
-              <>
-                <p className="form-hint">
-                  Home Assistant turns heating on and off over MQTT.
-                </p>
-                <div className="form-group form-group-checkbox">
-                  <input type="checkbox" id="flowFromCurve" name="flowFromCurve" checked={!!config.flowFromCurve}
-                    onChange={(e) => setConfig({...config, flowFromCurve: e.target.checked})}
-                    className="form-control-checkbox" />
-                  <label htmlFor="flowFromCurve">Set the flow temperature from the outdoor temperature (heating curve)</label>
-                </div>
-                {config.flowFromCurve ? (
-                  <>
-                    <div className="form-group">
-                      <label htmlFor="curveSlope">Curve slope (°C of flow per °C colder outside):</label>
-                      <input type="number" id="curveSlope" name="curveSlope" value={config.curveSlope ?? 1}
-                        onChange={handleChange} className="form-control" min="0.1" max="5" step="0.1" />
-                    </div>
-                    <div className="form-group">
-                      <label htmlFor="curveShift">Curve shift (°C, raises or lowers the whole curve):</label>
-                      <input type="number" id="curveShift" name="curveShift" value={config.curveShift ?? 0}
-                        onChange={handleChange} className="form-control" min="-20" max="20" step="0.5" />
-                    </div>
-                    <p className="form-hint">
-                      Flow = 20 + shift + slope × (20 − outdoor), between 20 °C and the max flow setpoint
-                      {(() => {
-                        const slope = Number(config.curveSlope ?? 1), shift = Number(config.curveShift ?? 0);
-                        const max = Number(config.chMaxSetpoint ?? 75);
-                        const f = (o) => Math.max(20, Math.min(max, Math.round((20 + shift + slope * (20 - o)) * 2) / 2));
-                        return ` (now: ${f(10)} °C at +10 °C outside, ${f(0)} °C at 0 °C, ${f(-10)} °C at −10 °C)`;
-                      })()}.
-                      The outdoor temperature comes from Home Assistant (the Boiler's <em>Outdoor temperature</em> entity,
-                      set by an automation). Without one in the last hour, Home Assistant's flow setpoint is used.
-                      For underfloor heating a slope of 0.3–0.5 is typical, for radiators 1.0–1.5.
-                    </p>
-                  </>
-                ) : (
-                  <p className="form-hint">Home Assistant also sets the flow temperature.</p>
-                )}
-              </>
+              <p className="form-hint">
+                Home Assistant turns heating on and off and sets the flow temperature over MQTT (a heating curve from the outdoor temperature goes in the HA automation).
+              </p>
             )}
           </div>
           <div className="form-section">
