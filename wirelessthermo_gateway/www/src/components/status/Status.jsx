@@ -116,9 +116,7 @@ function Status() {
                   </div>
                   <div className="temp-arrow">→</div>
                   <div className="temp-block">
-                    <div className="temp-label">
-                      Setpoint{b.curveActive && b.outdoorTemp !== null ? ` (curve, ${fmt(b.outdoorTemp)} outside)` : ''}
-                    </div>
+                    <div className="temp-label">Setpoint</div>
                     <div className="temp-value">{b.chEnabled ? fmt(b.controlSetpoint) : 'off'}</div>
                   </div>
                 </div>

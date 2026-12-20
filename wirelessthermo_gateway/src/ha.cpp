@@ -152,23 +152,6 @@ void publishDiscovery() {
         d["icon"] = "mdi:thermometer-water";
     });
 
-    // Outdoor temperature for the heating curve (HA mode): an HA automation
-    // copies the outdoor sensor here
-    publishEntity("number", "outdoor_temperature", "Outdoor temperature", AVAIL_GATEWAY, [&](JsonDocument& d) {
-        d["state_topic"] = stateTopic;
-        d["value_template"] = "{{ value_json.outdoor_temp }}";
-        d["command_topic"] = mqttTopic("outdoor/set");
-        d["min"] = -50;
-        d["max"] = 50;
-        d["step"] = 0.1;
-        d["mode"] = "box";
-        d["unit_of_measurement"] = "°C";
-        d["device_class"] = "temperature";
-        d["icon"] = "mdi:home-thermometer-outline";
-    });
-    binarySensor("heating_curve", "Flow from heating curve", "curve_active", nullptr, "mdi:chart-bell-curve-cumulative",
-                 true, AVAIL_GATEWAY);
-
     // Measurements from the boiler
     stateSensor("flow_temperature", "Flow temperature", "flow_temp", "°C", "temperature", nullptr, false);
     stateSensor("return_temperature", "Return temperature", "return_temp", "°C", "temperature", nullptr, false);
@@ -232,6 +215,17 @@ void publishDiscovery() {
         d["entity_category"] = "diagnostic";
     });
 
+    // Entities of earlier firmware: an empty retained config removes them from HA
+    // (1.7.0 heating curve; the curve is now computed in Home Assistant)
+    static const char* const retired[][2] = {
+        {"number", "outdoor_temperature"},
+        {"binary_sensor", "heating_curve"},
+    };
+    for (const auto& r : retired) {
+        String topic = String(HA_DISCOVERY_PREFIX) + "/" + r[0] + "/" + nodeId() + "/" + r[1] + "/config";
+        publishRaw(topic.c_str(), "", true);
+    }
+
     // Send state right after discovery so entities don't start as unknown
     requestBoilerStatePublish();
     lastOtOnline = -1;
@@ -271,8 +265,6 @@ void publishBoilerState() {
     setFloat(doc, "control_setpoint", s.controlSetpoint);
     doc["failsafe"] = s.failsafeActive;
     doc["control_source"] = s.controllerControl ? "controller" : "home_assistant";
-    setFloat(doc, "outdoor_temp", s.outdoorTemp);
-    doc["curve_active"] = s.curveActive;
     ThermostatData room = getBLEData();
     if (getCurrentConfig().bleEnabled && room.valid) {
         setFloat(doc, "room_temp", room.currentTemp);
@@ -301,7 +293,7 @@ void publishBoilerState() {
     doc["uptime"] = h.uptimeSeconds;
     doc["reset_reason"] = h.resetReason;
 
-    char payload[1280];
+    char payload[1024];
     serializeJson(doc, payload, sizeof(payload));
     publishMessage("boiler/state", payload, false);
 }
@@ -355,8 +347,7 @@ static bool parseOnOff(const char* p, bool& out) {
 }
 
 void subscribeHATopics() {
-    const char* suffixes[] = {"command", "boiler/ch/set", "boiler/dhw/set", "boiler/setpoint/set", "boiler/heartbeat",
-                              "outdoor/set"};
+    const char* suffixes[] = {"command", "boiler/ch/set", "boiler/dhw/set", "boiler/setpoint/set", "boiler/heartbeat"};
     for (const char* sfx : suffixes) {
         subscribeTopic(mqttTopic(sfx).c_str());
     }
@@ -388,11 +379,6 @@ bool handleHAMessage(const char* topic, const char* payload) {
         float v = strtof(payload, &end);
         if (end != payload) boilerSetSetpoint(v);
         else LOG_WARNING_F("Invalid setpoint payload: %s", payload);
-    } else if (t == mqttTopic("outdoor/set")) {
-        char* end = nullptr;
-        float v = strtof(payload, &end);
-        if (end != payload) boilerSetOutdoorTemp(v);
-        else LOG_WARNING_F("Invalid outdoor temperature payload: %s", payload);
     } else if (t == mqttTopic("boiler/heartbeat")) {
         boilerHeartbeat();
     } else if (t == mqttTopic("command")) {
