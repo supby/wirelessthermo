@@ -38,6 +38,7 @@ static void refreshDisplay() {
     .bleConnected = isBLEConnected(),
     .ipAddress = isWiFiSetupMode() ? WiFi.softAPIP().toString() : WiFi.localIP().toString(),
     .boilerShown = true,
+    .controllerControl = b.controllerControl,
     .otOnline = b.otOnline,
     .chEnabled = b.chEnabled,
     .flame = b.flame,

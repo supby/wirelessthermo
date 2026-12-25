@@ -282,6 +282,7 @@ If the display only shows up after a while, or drops out, check the jumper conta
 
 Shows at-a-glance device status (refreshed every 2 s):
 - "BLE" when the controller is connected, WiFi icon (connected) or "AP" text (access point mode)
+- Who controls the heating, in the middle of the top line: `HA` (Home Assistant) or `CTRL` (Bluetooth controller)
 - "MQTT" indicator when broker is connected
 - Current IP address
 - Boiler: `OT ok`/`OT --`, `CH on/off`, `FS` (fail-safe) or `FAULT`

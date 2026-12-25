@@ -57,6 +57,17 @@ void setBLEConnected(bool connected) {
     }
 }
 
+// Who decides about heating: "CTRL" (BLE controller) or "HA" (Home Assistant),
+// centered in the gap between "BLE" (ends at x=18) and "MQTT" (starts at x=86)
+void setControlSource(bool controller) {
+    const char* label = controller ? "CTRL" : "HA";
+    int16_t width = strlen(label) * 6 - 1;  // 6 px per character, last one is a gap
+    display.setTextSize(1);
+    display.setTextColor(SSD1306_WHITE);
+    display.setCursor((18 + 86 - width) / 2, 0);
+    display.print(label);
+}
+
 void setIPAddress(String ipAddress) {
     if (ipAddress.length() == 0) {
         return;
@@ -162,6 +173,9 @@ static bool drawState(const DisplayState& state) {
 
     // Show BLE connection state
     setBLEConnected(state.bleConnected);
+
+    // Show who controls the heating (not known yet while initializing)
+    if (state.boilerShown) setControlSource(state.controllerControl);
 
     setIPAddress(state.ipAddress);
 
