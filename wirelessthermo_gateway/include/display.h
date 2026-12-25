@@ -32,6 +32,7 @@ struct DisplayState {
 
     // Boiler (OpenTherm) - shown when boilerShown is true
     bool boilerShown;
+    bool controllerControl;  // true: BLE controller in charge, false: Home Assistant
     bool otOnline;
     bool chEnabled;
     bool flame;
@@ -55,5 +56,6 @@ void updateDisplayState(DisplayState newState);
 void setWiFiState(bool connected, bool apMode);
 void setMQTTConnected(bool connected);
 void setBLEConnected(bool connected);
+void setControlSource(bool controller);
 
 #endif
